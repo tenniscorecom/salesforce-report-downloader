@@ -143,12 +143,14 @@ def _make_master(path: Path, master_rows: list[list[str]], *, settings_rows) -> 
         dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows
     ]
     with Excel(path) as book:
-        book.create_data_sheet("管理表").create_table("管理表", Table(MASTER_HEADERS, table_rows))
-        book.create_data_sheet("スケジュール").create_table(
-            "スケジュール", Table(SCHEDULE_HEADERS, schedule_rows)
+        book.create_data_sheet("PY_管理表").create_table(
+            "PY_T_管理表", Table(MASTER_HEADERS, table_rows)
         )
-        book.create_data_sheet("設定").create_table(
-            "設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
+        book.create_data_sheet("PY_スケジュール").create_table(
+            "PY_T_スケジュール", Table(SCHEDULE_HEADERS, schedule_rows)
+        )
+        book.create_data_sheet("PY_設定").create_table(
+            "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
         )
     return path
 

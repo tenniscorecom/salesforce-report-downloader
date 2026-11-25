@@ -58,15 +58,15 @@ def make_master_with_schedule(
     ]
     master_table_rows = [dict(zip(master_headers, row, strict=True)) for row in master_rows]
     with Excel(path) as book:
-        book.create_data_sheet("管理表").create_table(
-            "管理表", Table(master_headers, master_table_rows)
+        book.create_data_sheet("PY_管理表").create_table(
+            "PY_T_管理表", Table(master_headers, master_table_rows)
         )
         if schedule_rows is not None:
             schedule_table_rows = [
                 dict(zip(SCHEDULE_HEADERS, row, strict=True)) for row in schedule_rows
             ]
             book.create_data_sheet(SCHEDULE_SHEET_NAME).create_table(
-                SCHEDULE_SHEET_NAME, Table(SCHEDULE_HEADERS, schedule_table_rows)
+                "PY_T_スケジュール", Table(SCHEDULE_HEADERS, schedule_table_rows)
             )
     return path
 

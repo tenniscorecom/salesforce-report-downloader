@@ -37,7 +37,11 @@ from src.report_master import (
 )
 from src.sheets.group_settings import GroupSetting
 from src.sheets.master import ReportEntry
-from src.sheets.schedule import SCHEDULE_SHEET_NAME, ScheduleRule
+from src.sheets.schedule import (
+    SCHEDULE_SHEET_NAME,
+    SCHEDULE_SHEET_NAME_WITHOUT_PREFIX,
+    ScheduleRule,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +127,7 @@ def create_template(
     _write_template_data_sheet(path, row_cls, headers, rows_dicts)
 
     book = load_workbook(path)
-    sheet = book[f"PY_{row_cls.SHEET_NAME}"]
+    sheet = book[row_cls.SHEET_NAME]
     _decorate_template_sheet(book, sheet, row_cls, specs, len(rows_dicts))
     _write_class_guide(book, row_cls, specs)
     if _drop_empty_default_sheet(book):
@@ -146,7 +150,7 @@ def _write_template_data_sheet(
     # 空の雛形でも Excel テーブルを成立させるため、見出しだけを持つ Table を作る
     template_table = CoreTable(headers, rows_dicts)
     with Excel(path) as excel:
-        excel.create_data_sheet(row_cls.SHEET_NAME).create_table(row_cls.__name__, template_table)
+        excel.create_data_sheet(row_cls.SHEET_NAME).create_table(row_cls.TABLE_NAME, template_table)
     logger.debug("雛形: データシート作成: path=%s, sheet=%s", path, row_cls.SHEET_NAME)
 
 
@@ -254,7 +258,7 @@ def create_combined_workbook(path: str | Path) -> Path:
     for row_cls, initial_rows, _ in sheets:
         _finalize_sheet(
             book,
-            f"PY_{row_cls.SHEET_NAME}",
+            row_cls.SHEET_NAME,
             specs[row_cls],
             initial_rows,
             row_cls=row_cls,
@@ -299,15 +303,13 @@ def apply_schedule_dropdowns(path: str | Path) -> None:
             "パスが正しいか、ファイルが存在するかを確認してください。",
         )
     book = load_workbook(source)
-    # `comken.toolbox.excel.Excel.create_data_sheet()` は `PY_` プレフィックスを
-    # 自動付与するため、シート探索も `PY_` 付きで行う。プレフィックス無しの
-    # シート名もフォールバックとして受け付ける（手作業で「スケジュール」と
-    # 付けた既存ブックへの後付けを想定）
-    prefixed_sheet_name = f"PY_{SCHEDULE_SHEET_NAME}"
-    if prefixed_sheet_name in book.sheetnames:
-        sheet_name = prefixed_sheet_name
-    elif SCHEDULE_SHEET_NAME in book.sheetnames:
+    # `SCHEDULE_SHEET_NAME` は Excel 上の実名（`PY_` 付き）。comken は接頭辞を
+    # 補わないので、そのまま探す。手作業で「スケジュール」と付けた既存ブック
+    # への後付けも受け付けるため、接頭辞無しの名前もフォールバックにする
+    if SCHEDULE_SHEET_NAME in book.sheetnames:
         sheet_name = SCHEDULE_SHEET_NAME
+    elif SCHEDULE_SHEET_NAME_WITHOUT_PREFIX in book.sheetnames:
+        sheet_name = SCHEDULE_SHEET_NAME_WITHOUT_PREFIX
     else:
         raise SheetNotFoundError(SCHEDULE_SHEET_NAME, book.sheetnames)
     sheet = book[sheet_name]
@@ -376,8 +378,7 @@ def _existing_rows_or_none(
     Args:
         path: 読み取り対象のファイル。
         row_cls: 雛形のもとになる `MasterRow` のサブクラス。``SHEET_NAME`` で
-            対象シートを指定する（``PY_`` プレフィックスの解決は ``read_raw_rows``
-            内部で行われる）。
+            対象シートを指定する（Excel 上の実名＝``PY_`` 付きをそのまま書く）。
         specs: ``row_cls.column_specs()`` の結果（新しい列構成）。
 
     Note:
@@ -425,7 +426,7 @@ def _delete_existing_template_sheets(path: Path, data_sheet_names: list[str]) ->
 
     Args:
         path: 対象ファイル。存在しなければ何もしない。
-        data_sheet_names: 削除対象の ``row_cls.SHEET_NAME``（プレフィックス無し）の
+        data_sheet_names: 削除対象の ``row_cls.SHEET_NAME``（接頭辞込みの実名）の
             リスト。存在しないシート名は無視される（何回呼んでも安全）。
 
     Note:
@@ -439,11 +440,10 @@ def _delete_existing_template_sheets(path: Path, data_sheet_names: list[str]) ->
     book = load_workbook(path)
     deleted = False
     for name in data_sheet_names:
-        full_name = f"PY_{name}"
-        if full_name in book.sheetnames:
-            del book[full_name]
+        if name in book.sheetnames:
+            del book[name]
             deleted = True
-            logger.debug("既存データシートを削除: path=%s, sheet=%s", path, full_name)
+            logger.debug("既存データシートを削除: path=%s, sheet=%s", path, name)
     if "記入方法" in book.sheetnames:
         del book["記入方法"]
         deleted = True
@@ -479,7 +479,7 @@ def _write_data_sheet(
     else:
         rows = [_row_to_dict(row, specs) for row in initial_rows]
     template_table = CoreTable(headers, rows)
-    excel.create_data_sheet(row_cls.SHEET_NAME).create_table(row_cls.__name__, template_table)
+    excel.create_data_sheet(row_cls.SHEET_NAME).create_table(row_cls.TABLE_NAME, template_table)
 
 
 def _row_to_dict(row: MasterRow, specs: list[tuple[str, ColumnSpec, Any, Any]]) -> dict[str, Any]:
@@ -497,7 +497,7 @@ def _row_to_dict(row: MasterRow, specs: list[tuple[str, ColumnSpec, Any, Any]]) 
 
 def _finalize_sheet(
     book: Workbook,
-    full_sheet_name: str,
+    sheet_name: str,
     specs: list[tuple[str, ColumnSpec, Any, Any]],
     initial_rows: Sequence[MasterRow],
     *,
@@ -510,7 +510,7 @@ def _finalize_sheet(
     塗る）も追加する。既存ブックへの後付け（``apply_schedule_dropdowns``）
     側と挙動を揃えるため、同じ ``_apply_schedule_conditional_formatting`` を呼ぶ。
     """
-    sheet = book[full_sheet_name]
+    sheet = book[sheet_name]
     row_count = len(initial_rows)
     _apply_template_font(sheet, row_count + _DATA_VALIDATION_ROWS)
     _apply_choice_validations(sheet, specs, row_count)
@@ -690,7 +690,7 @@ def _apply_group_validation(workbook: Workbook, report_sheet: Worksheet, last_ro
     Returns:
         ドロップダウンを付けたら ``True``、付けなかったら ``False``。
     """
-    settings_sheet_name = f"PY_{GroupSetting.SHEET_NAME}"
+    settings_sheet_name = GroupSetting.SHEET_NAME
     if settings_sheet_name not in workbook.sheetnames:
         logger.debug(
             "雛形: 設定シート未存在のため『グループ』列ドロップダウンをスキップ: sheet=%s",

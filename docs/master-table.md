@@ -21,7 +21,8 @@ from src.report_master import MasterRow, column
 class Item(MasterRow):
     """コピー一覧の1行。"""
 
-    SHEET_NAME = "一覧"
+    SHEET_NAME = "PY_一覧"
+    TABLE_NAME = "PY_T_Item"
     PATH = Path(r"\\server\share\コピー一覧.xlsx")  # 省略可（load(パス) で渡してもよい）
 
     key: str = column("ID", unique=True, help="社内で決める管理番号")
@@ -52,13 +53,16 @@ for item in Item.load():  # 読む（型変換・検証込み）
 | `item.source`（`Path` 型） | 「コピー元」列 |
 | `item.note` | 「備考」列（既定値ありの列は **見出しごと無くても読める**） |
 
-**`SHEET_NAME` に書く名前には `PY_` を付けない。** 上の例なら `SHEET_NAME = "一覧"`
-だが、実際に Excel 上へ作られる／読みに行くシート名は `comken.toolbox.excel.Excel`
-の規約で `PY_一覧` になる（`create_data_sheet()` / `data_sheet()` が自動で補う）。
-テーブル名も同様に `PY_T_` が前置される。**Python 側のコードや `SHEET_NAME` の
-宣言、このドキュメントの記述はすべて生の名前（プレフィックス無し）で書けばよく、
-プレフィックスの付け外しはライブラリ側が両方向で自動的に行う**（詳細は
-`comken.toolbox.excel.Excel` の仕様を参照）。
+**`SHEET_NAME` には Excel 上の実名（`PY_` 付き）を書く。** 上の例なら
+`SHEET_NAME = "PY_一覧"`。`comken.toolbox.excel.Excel` は**接頭辞を補わない**ので、
+コードに書いた文字列がそのまま Excel 上のシート名になる（`create_data_sheet()` /
+`data_sheet()` は `PY_` 始まりでない名前を受けると `ExcelError` で止まる）。
+テーブル名も同様に `PY_T_` 始まりで、**`TABLE_NAME` に実名を書く**（上の例なら
+`TABLE_NAME = "PY_T_Item"`）。
+
+**定数には実名を書く。** 接頭辞を文字列連結で組み立てると、Excel 上の名前が
+grep で見つからなくなるため（`f"PY_{SHEET_NAME}"` のような書き方）、実名を
+そのまま定数に書く。
 
 ---
 

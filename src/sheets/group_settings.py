@@ -33,7 +33,8 @@ class GroupSetting(MasterRow):
     （ベースパスが2つあると決められないため）。
     """
 
-    SHEET_NAME = "設定"
+    SHEET_NAME = "PY_設定"
+    TABLE_NAME = "PY_T_GroupSetting"
     # ``PATH`` は設定しない（``load_group_settings()`` の引数で指定する）
 
     group: str = column(

@@ -45,7 +45,13 @@ _NTH_BUSINESS_DAY_PATTERN = re.compile(r"^第(\d+)営業日$")
 
 # レポート管理表と同じブック内のスケジュールシート名。このシートが無い管理表は空とみなす
 # （``load_schedule()`` 参照）
-SCHEDULE_SHEET_NAME = "スケジュール"
+# **Excel 上の実名**（`PY_` 付き）。comken は接頭辞を補わないので、コードに書いた
+# 文字列がそのまま Excel 上の名前になる
+SCHEDULE_SHEET_NAME = "PY_スケジュール"
+
+# 接頭辞無しで手で付けた「スケジュール」シートの名前。`apply_schedule_dropdowns()`
+# が、接頭辞無しの既存ブックにもドロップダウンを付けるときのフォールバックで使う
+SCHEDULE_SHEET_NAME_WITHOUT_PREFIX = "スケジュール"
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -68,6 +74,7 @@ class ScheduleRule(MasterRow):
     """
 
     SHEET_NAME = SCHEDULE_SHEET_NAME
+    TABLE_NAME = "PY_T_ScheduleRule"
 
     schedule_key: str = column(
         "スケジュールキー",
@@ -413,5 +420,6 @@ def load_schedule(path: str | Path) -> list[ScheduleRule]:
 __all__ = [
     "ScheduleRule",
     "SCHEDULE_SHEET_NAME",
+    "SCHEDULE_SHEET_NAME_WITHOUT_PREFIX",
     "load_schedule",
 ]

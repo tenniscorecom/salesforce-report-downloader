@@ -57,24 +57,24 @@ def make_workbook(
     """
     with Excel(path) as book:
         if master_rows is not None:
-            book.create_data_sheet("管理表").create_table(
-                "管理表",
+            book.create_data_sheet("PY_管理表").create_table(
+                "PY_T_管理表",
                 Table(
                     MASTER_HEADERS,
                     [dict(zip(MASTER_HEADERS, row, strict=True)) for row in master_rows],
                 ),
             )
         if schedule_rows is not None:
-            book.create_data_sheet("スケジュール").create_table(
-                "スケジュール",
+            book.create_data_sheet("PY_スケジュール").create_table(
+                "PY_T_スケジュール",
                 Table(
                     SCHEDULE_HEADERS,
                     [dict(zip(SCHEDULE_HEADERS, row, strict=True)) for row in schedule_rows],
                 ),
             )
         if settings_rows is not None:
-            book.create_data_sheet("設定").create_table(
-                "設定",
+            book.create_data_sheet("PY_設定").create_table(
+                "PY_T_設定",
                 Table(
                     GROUP_SETTINGS_HEADERS,
                     [dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows],

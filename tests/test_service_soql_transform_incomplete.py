@@ -106,12 +106,12 @@ def _make_master_with_two_reports(
     ]
 
     with Excel(master_path) as book:
-        book.create_data_sheet("管理表").create_table("管理表", Table(HEADERS, table_rows))
-        book.create_data_sheet("スケジュール").create_table(
-            "スケジュール", Table(schedule_headers, schedule_rows)
+        book.create_data_sheet("PY_管理表").create_table("PY_T_管理表", Table(HEADERS, table_rows))
+        book.create_data_sheet("PY_スケジュール").create_table(
+            "PY_T_スケジュール", Table(schedule_headers, schedule_rows)
         )
-        book.create_data_sheet("設定").create_table(
-            "設定", Table(GROUP_SETTINGS_HEADERS, settings_rows_dict)
+        book.create_data_sheet("PY_設定").create_table(
+            "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_rows_dict)
         )
 
     return master_path

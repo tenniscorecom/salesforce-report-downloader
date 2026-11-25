@@ -300,7 +300,7 @@ class TestCreateTemplateScheduleRule:
         path = create_template(
             tmp_path / "スケジュール.xlsx", ScheduleRule, _sample_schedule_rules()
         )
-        ws = load_workbook(path)[f"PY_{SCHEDULE_SHEET_NAME}"]
+        ws = load_workbook(path)[SCHEDULE_SHEET_NAME]
         ranges = sorted(str(v.sqref) for v in ws.data_validations.dataValidation)
         # 取得頻度=C列, 曜日=F列, 祝日対応=H列, 有効=I列
         assert "C2:C1002" in ranges
@@ -321,15 +321,15 @@ def _make_schedule_book(path: Path, rows: list[list]) -> Path:
     table_rows = [dict(zip(SCHEDULE_HEADERS, row, strict=True)) for row in rows]
     with Excel(path) as book:
         book.create_data_sheet(SCHEDULE_SHEET_NAME).create_table(
-            SCHEDULE_SHEET_NAME, Table(SCHEDULE_HEADERS, table_rows)
+            "PY_T_スケジュール", Table(SCHEDULE_HEADERS, table_rows)
         )
     return path
 
 
 class TestApplyScheduleDropdowns:
-    # `create_data_sheet()` が `PY_` プレフィックスを付けるので、
-    # ヘルパーで作ったシートも `PY_` 付きで load する
-    _PY_SCHEDULE = f"PY_{SCHEDULE_SHEET_NAME}"
+    # `SCHEDULE_SHEET_NAME` は Excel 上の実名（`PY_` 付き）。comken は接頭辞を
+    # 補わないので、そのまま load する
+    _SCHEDULE = SCHEDULE_SHEET_NAME
 
     def test_adds_dropdown_to_choice_columns(self, tmp_path):
         path = _make_schedule_book(
@@ -337,7 +337,7 @@ class TestApplyScheduleDropdowns:
             [["S001", "1001", "毎日", "10:00", "", "", "", "取得しない", "○"]],
         )
         apply_schedule_dropdowns(path)
-        ws = load_workbook(path)[self._PY_SCHEDULE]
+        ws = load_workbook(path)[self._SCHEDULE]
         ranges = {str(v.sqref): v.formula1 for v in ws.data_validations.dataValidation}
         # choices は `ScheduleRule.column_specs()` の宣言順
         # （取得頻度 / 曜日 / 祝日対応 / 有効）
@@ -363,7 +363,9 @@ class TestApplyScheduleDropdowns:
     def test_missing_schedule_sheet_raises(self, tmp_path):
         """「スケジュール」シートが無いブックでは SheetNotFoundError。"""
         with Excel(tmp_path / "no_sched.xlsx") as book:
-            book.create_data_sheet("別のシート").create_table("別のシート", Table(["列"], []))
+            book.create_data_sheet("PY_別のシート").create_table(
+                "PY_T_別のシート", Table(["列"], [])
+            )
         with pytest.raises(SheetNotFoundError):
             apply_schedule_dropdowns(tmp_path / "no_sched.xlsx")
 
@@ -386,7 +388,7 @@ class TestApplyScheduleDropdowns:
         )
         apply_schedule_dropdowns(path)
         wb = load_workbook(path)
-        ws = wb[self._PY_SCHEDULE]
+        ws = wb[self._SCHEDULE]
 
         # ``ConditionalFormattingList`` を ``{範囲文字列: [数式, ...]}`` に変換。
         # 公開イテレータで ``(cf, rules)`` を回せば、``_cf_rules``（非公開）に
@@ -459,9 +461,9 @@ class TestCreateCombinedWorkbook:
         _with_initial_rows(monkeypatch)
         path = create_combined_workbook(tmp_path / "レポート管理表.xlsx")
         wb = load_workbook(path)
-        assert f"PY_{ReportEntry.SHEET_NAME}" in wb.sheetnames
-        assert f"PY_{ScheduleRule.SHEET_NAME}" in wb.sheetnames
-        assert f"PY_{GroupSetting.SHEET_NAME}" in wb.sheetnames
+        assert ReportEntry.SHEET_NAME in wb.sheetnames
+        assert ScheduleRule.SHEET_NAME in wb.sheetnames
+        assert GroupSetting.SHEET_NAME in wb.sheetnames
 
     def test_load_master_reads_report_entries(self, paths, monkeypatch):
         _with_initial_rows(monkeypatch, reports=_sample_report_entries())
@@ -510,7 +512,7 @@ class TestCreateCombinedWorkbook:
         )
         path = create_combined_workbook(tmp_path / "レポート管理表.xlsx")
         wb = load_workbook(path)
-        report_ws = wb[f"PY_{ReportEntry.SHEET_NAME}"]
+        report_ws = wb[ReportEntry.SHEET_NAME]
         report_ranges = sorted(str(v.sqref) for v in report_ws.data_validations.dataValidation)
         # `choices` 列は「個人情報」「有効」「0件あり」「2000件超」「SOQL」「RPA使用」
         # 「集計形式」「上書き」の 8 つ。 列宣言順は ID/グループ/担当者/概要/個人情報/
@@ -525,7 +527,7 @@ class TestCreateCombinedWorkbook:
         assert "K2:K1003" in report_ranges  # RPA使用
         assert "L2:L1003" in report_ranges  # 集計形式
         assert "M2:M1003" in report_ranges  # 上書き
-        schedule_ws = wb[f"PY_{ScheduleRule.SHEET_NAME}"]
+        schedule_ws = wb[ScheduleRule.SHEET_NAME]
         schedule_ranges = sorted(str(v.sqref) for v in schedule_ws.data_validations.dataValidation)
         # スケジュール: 列宣言順は スケジュールキー/レポートキー/取得頻度/取得開始時刻/
         # 取得時刻/曜日/日付/祝日対応/有効。`choices` 列は 取得頻度(C) /
@@ -535,7 +537,7 @@ class TestCreateCombinedWorkbook:
         assert "H2:H1002" in schedule_ranges  # 祝日対応
         assert "I2:I1002" in schedule_ranges  # 有効
         # GroupSetting には choices 列が無い
-        settings_ws = wb[f"PY_{GroupSetting.SHEET_NAME}"]
+        settings_ws = wb[GroupSetting.SHEET_NAME]
         assert list(settings_ws.data_validations.dataValidation) == []
 
     def test_report_group_column_dropdown_references_settings(self, tmp_path, monkeypatch):
@@ -549,7 +551,7 @@ class TestCreateCombinedWorkbook:
         _with_initial_rows(monkeypatch, settings=_sample_group_settings())
         path = create_combined_workbook(tmp_path / "レポート管理表.xlsx")
         wb = load_workbook(path)
-        ws = wb[f"PY_{ReportEntry.SHEET_NAME}"]
+        ws = wb[ReportEntry.SHEET_NAME]
         validations = {str(v.sqref): v for v in ws.data_validations.dataValidation}
         # 「グループ」列は B 列（宣言順で ID の次）
         assert "B2:B1001" in validations, sorted(validations)
@@ -566,9 +568,9 @@ class TestCreateCombinedWorkbook:
         assert v.showInputMessage is True
         assert "設定シート" in (v.prompt or "")
         # スケジュール・設定シートにはグループ列ドロップダウンは付かない
-        schedule_ws = wb[f"PY_{ScheduleRule.SHEET_NAME}"]
+        schedule_ws = wb[ScheduleRule.SHEET_NAME]
         assert all("B2" not in str(v.sqref) for v in schedule_ws.data_validations.dataValidation)
-        settings_ws = wb[f"PY_{GroupSetting.SHEET_NAME}"]
+        settings_ws = wb[GroupSetting.SHEET_NAME]
         assert list(settings_ws.data_validations.dataValidation) == []
 
     def test_report_group_column_dropdown_extends_when_initial_rows_exist(
@@ -582,7 +584,7 @@ class TestCreateCombinedWorkbook:
         )
         path = create_combined_workbook(tmp_path / "レポート管理表.xlsx")
         wb = load_workbook(path)
-        ws = wb[f"PY_{ReportEntry.SHEET_NAME}"]
+        ws = wb[ReportEntry.SHEET_NAME]
         validations = {str(v.sqref): v for v in ws.data_validations.dataValidation}
         # レポート 2 件 = 2 + 2 - 1 + 1000 = 1003
         assert "B2:B1003" in validations, sorted(validations)
@@ -595,7 +597,7 @@ class TestCreateCombinedWorkbook:
         create_template(path, GroupSetting, _sample_group_settings())
         create_template(path, ReportEntry, _sample_report_entries())
         wb = load_workbook(path)
-        ws = wb[f"PY_{ReportEntry.SHEET_NAME}"]
+        ws = wb[ReportEntry.SHEET_NAME]
         validations = {str(v.sqref): v for v in ws.data_validations.dataValidation}
         assert "B2:B1003" in validations, sorted(validations)
         assert validations["B2:B1003"].formula1 == "'PY_設定'!$A$2:$A$1002"
@@ -610,9 +612,9 @@ class TestCreateCombinedWorkbook:
         path = create_combined_workbook(tmp_path / "レポート管理表.xlsx")
         wb = load_workbook(path)
         for sheet_name in (
-            f"PY_{ReportEntry.SHEET_NAME}",
-            f"PY_{ScheduleRule.SHEET_NAME}",
-            f"PY_{GroupSetting.SHEET_NAME}",
+            ReportEntry.SHEET_NAME,
+            ScheduleRule.SHEET_NAME,
+            GroupSetting.SHEET_NAME,
             "記入方法",
         ):
             sheet = wb[sheet_name]
@@ -621,6 +623,29 @@ class TestCreateCombinedWorkbook:
                     assert cell.font.name == "Noto Sans JP", (
                         f"{sheet_name} の {cell.coordinate} のフォントが Noto Sans JP ではない"
                     )
+
+    def test_sheet_and_table_names_match_existing_workbooks(self, tmp_path, monkeypatch):
+        """既存ブックとの互換のため実名を直書きする。
+
+        シート名・テーブル名が違うと、公司にある既存の管理表ブックが読めなくなる。
+        定数（``ReportEntry.SHEET_NAME`` など）で期待値を作ると定数の値を変えても
+        テストが通ってしまうので、ここだけは文字列リテラルで実名を固定する。
+        """
+        _with_initial_rows(monkeypatch)
+        path = create_combined_workbook(tmp_path / "レポート管理表.xlsx")
+        wb = load_workbook(path)
+        # テーブルを持つシートだけを集める（「記入方法」などテーブル無しは対象外）
+        table_names = {
+            sheet_name: list(wb[sheet_name].tables)
+            for sheet_name in wb.sheetnames
+            if wb[sheet_name].tables
+        }
+        # テーブルを持つシートはこの 3 つだけ（=余分なテーブルは無い）
+        assert table_names == {
+            "PY_管理表": ["PY_T_ReportEntry"],
+            "PY_スケジュール": ["PY_T_ScheduleRule"],
+            "PY_設定": ["PY_T_GroupSetting"],
+        }
 
 
 # ── 既存シートの自動マイグレーション ────────────────────────────────────────
@@ -640,12 +665,13 @@ def _is_example_fill(cell) -> bool:
 class _LegacyReportEntry(MasterRow):
     """列が6つしかない旧 ReportEntry。マイグレーションを誘発するテスト用。
 
-    ``SHEET_NAME = "管理表"`` で `ReportEntry` と同じシート名を共有させ、
+    ``SHEET_NAME = "PY_管理表"`` で `ReportEntry` と同じシート名を共有させ、
     先にこのクラスで書いたブックを `ReportEntry` の `create_template()` に
     渡すことで「列が追加された」シナリオを再現する。
     """
 
-    SHEET_NAME = "管理表"
+    SHEET_NAME = "PY_管理表"
+    TABLE_NAME = "PY_T__LegacyReportEntry"
 
     key: str = column("ID", unique=True, help="ID")
     group: str = column("グループ", help="group")
@@ -811,8 +837,8 @@ class TestMigrateTemplate:
         # わざと逆順で列を書いた古いシートを作る
         legacy_headers = ["有効", "Salesforce URL", "概要", "担当者", "グループ", "ID"]
         with Excel(path) as book:
-            book.create_data_sheet("管理表").create_table(
-                "管理表",
+            book.create_data_sheet("PY_管理表").create_table(
+                "PY_T_管理表",
                 Table(
                     legacy_headers,
                     [
@@ -940,8 +966,8 @@ class TestMigrateTemplate:
         # 先にマイグレーション用の既存ファイルを作る
         legacy_headers = ["有効", "Salesforce URL", "概要", "担当者", "グループ", "ID"]
         with Excel(path) as book:
-            book.create_data_sheet("管理表").create_table(
-                "管理表",
+            book.create_data_sheet("PY_管理表").create_table(
+                "PY_T_管理表",
                 Table(
                     legacy_headers,
                     [
@@ -984,16 +1010,16 @@ class TestMigrateCombinedWorkbook:
         )
         create_combined_workbook(path)
         wb = load_workbook(path)
-        assert f"PY_{ReportEntry.SHEET_NAME}" in wb.sheetnames
-        assert f"PY_{ScheduleRule.SHEET_NAME}" in wb.sheetnames
-        assert f"PY_{GroupSetting.SHEET_NAME}" in wb.sheetnames
+        assert ReportEntry.SHEET_NAME in wb.sheetnames
+        assert ScheduleRule.SHEET_NAME in wb.sheetnames
+        assert GroupSetting.SHEET_NAME in wb.sheetnames
         # 管理表の実データは保持
-        report_sheet = wb[f"PY_{ReportEntry.SHEET_NAME}"]
+        report_sheet = wb[ReportEntry.SHEET_NAME]
         assert report_sheet.cell(row=2, column=1).value == "1001"
         # スケジュール・設定は初期行から作られた
-        schedule_sheet = wb[f"PY_{ScheduleRule.SHEET_NAME}"]
+        schedule_sheet = wb[ScheduleRule.SHEET_NAME]
         assert schedule_sheet.cell(row=2, column=1).value == "S001"
-        settings_sheet = wb[f"PY_{GroupSetting.SHEET_NAME}"]
+        settings_sheet = wb[GroupSetting.SHEET_NAME]
         assert settings_sheet.cell(row=2, column=1).value == "営業本部"
         # どの行も背景色は付かない（初期行もマイグレーション行も「データ」）
         for sheet in (report_sheet, schedule_sheet, settings_sheet):
@@ -1010,21 +1036,21 @@ class TestMigrateCombinedWorkbook:
         settings_headers = GroupSetting.headers()
         with Excel(path) as book:
             book.create_data_sheet(ReportEntry.SHEET_NAME).create_table(
-                ReportEntry.SHEET_NAME,
+                ReportEntry.TABLE_NAME,
                 Table(
                     report_headers,
                     [dict.fromkeys(report_headers, "") | {"ID": "1001"}],
                 ),
             )
             book.create_data_sheet(ScheduleRule.SHEET_NAME).create_table(
-                ScheduleRule.SHEET_NAME,
+                ScheduleRule.TABLE_NAME,
                 Table(
                     schedule_headers,
                     [dict.fromkeys(schedule_headers, "") | {"スケジュールキー": "S001"}],
                 ),
             )
             book.create_data_sheet(GroupSetting.SHEET_NAME).create_table(
-                GroupSetting.SHEET_NAME,
+                GroupSetting.TABLE_NAME,
                 Table(
                     settings_headers,
                     [dict.fromkeys(settings_headers, "") | {"グループ": "営業本部"}],
@@ -1033,14 +1059,14 @@ class TestMigrateCombinedWorkbook:
         create_combined_workbook(path)
         wb = load_workbook(path)
         # 3シートとも実データが残る
-        assert wb[f"PY_{ReportEntry.SHEET_NAME}"].cell(row=2, column=1).value == "1001"
-        assert wb[f"PY_{ScheduleRule.SHEET_NAME}"].cell(row=2, column=1).value == "S001"
-        assert wb[f"PY_{GroupSetting.SHEET_NAME}"].cell(row=2, column=1).value == "営業本部"
+        assert wb[ReportEntry.SHEET_NAME].cell(row=2, column=1).value == "1001"
+        assert wb[ScheduleRule.SHEET_NAME].cell(row=2, column=1).value == "S001"
+        assert wb[GroupSetting.SHEET_NAME].cell(row=2, column=1).value == "営業本部"
         # 全てマイグレーション扱いで背景色は付かない
         for sheet_name in (
-            f"PY_{ReportEntry.SHEET_NAME}",
-            f"PY_{ScheduleRule.SHEET_NAME}",
-            f"PY_{GroupSetting.SHEET_NAME}",
+            ReportEntry.SHEET_NAME,
+            ScheduleRule.SHEET_NAME,
+            GroupSetting.SHEET_NAME,
         ):
             assert not _is_example_fill(wb[sheet_name].cell(row=2, column=1)), (
                 f"{sheet_name} のデータ行に背景色が残っている"
@@ -1056,9 +1082,9 @@ class TestMigrateCombinedWorkbook:
         wb = load_workbook(path)
         # 3シートとも見出しだけで作成され、データ行は無い
         for sheet_name in (
-            f"PY_{ReportEntry.SHEET_NAME}",
-            f"PY_{ScheduleRule.SHEET_NAME}",
-            f"PY_{GroupSetting.SHEET_NAME}",
+            ReportEntry.SHEET_NAME,
+            ScheduleRule.SHEET_NAME,
+            GroupSetting.SHEET_NAME,
         ):
             sheet = wb[sheet_name]
             assert sheet.cell(row=2, column=1).value in (None, ""), (

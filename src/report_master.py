@@ -16,7 +16,8 @@ config.ini より表のほうが扱いやすい（並べ替え・フィルタ・
     class Report(MasterRow):
         '''レポート管理表の1行。'''
 
-        SHEET_NAME = "管理表"
+        SHEET_NAME = "PY_管理表"
+        TABLE_NAME = "PY_T_Report"
         PATH = Path(r"\\server\share\レポート管理表.xlsx")
 
         key: int = column("ID", unique=True, help="社内で決める管理番号")
@@ -174,11 +175,21 @@ class MasterRow:
     """Excel の表の1行。`@dataclass(frozen=True, kw_only=True)` と一緒に継承して使う。
 
     クラス変数:
-        SHEET_NAME: 読み書きするシート名。
+        SHEET_NAME: 読み書きするシート名。**Excel 上の実名**（`PY_` 付き）を書く。
+        TABLE_NAME: 書き込み先テーブルの名前。**Excel 上の実名**（`PY_T_` 付き）を書く。
+            **派生クラスで必ず宣言する**（既定値を置かないので、書き忘れると
+            ``AttributeError`` で止まる）。
         PATH: 既定のファイル。指定すると `load()` を引数なしで呼べる。
+
+    **シート名・テーブル名は接頭辞込みで書く。** comken は接頭辞を補わないので、
+    コードに書いた文字列がそのまま Excel 上の名前になる（`PY_管理表` / `PY_T_Report`）。
+    接頭辞をコードの中で組み立てると grep で実名が見つからなくなるので、**定数には
+    実名を書く**。
     """
 
-    SHEET_NAME: ClassVar[str] = "管理表"
+    SHEET_NAME: ClassVar[str] = "PY_管理表"
+    # 既定値を置かない。書き忘れた派生クラスが「別名のテーブル」を黙って作らないように
+    TABLE_NAME: ClassVar[str]
     PATH: ClassVar[Path | None] = None
 
     # ── 読む ────────────────────────────────────────────────────────────────
@@ -349,12 +360,16 @@ def read_raw_rows(source: Path, sheet_name: str) -> CoreTable:
     ``MasterRow.load()`` も ``schedule.load_schedule()`` も、Excel の開き方・未計算の
     数式判定をここで揃える。
 
+    **``sheet_name`` は Excel 上の実名**（`PY_` 付き）を書く。comken は接頭辞を
+    補わないので、接頭辞無しを渡すと `ExcelError` で止まる。
+
     **読み取り専用で開く。** 書き込みモードだと存在しないパスで空のブックを新規作成し、
     原因の分かりにくいエラーになる。ファイル不在は ``ComkenFileNotFoundError`` が
     そのまま上がる経路にして、業務担当者が画面で原因を分かるようにする。
 
     Raises:
         ComkenFileNotFoundError: ``source`` が存在しない場合。
+        ExcelError: ``sheet_name`` が ``PY_`` で始まっていない場合。
         SheetNotFoundError: ``sheet_name`` がブックに無い場合。
         ExcelApplicationNotAvailableError: 未計算の数式セルが含まれていた場合。
     """

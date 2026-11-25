@@ -61,7 +61,8 @@ REPORT_FORMAT_NONE = "無し"
 class ReportEntry(MasterRow):
     """レポート管理表の1行。"""
 
-    SHEET_NAME = "管理表"
+    SHEET_NAME = "PY_管理表"
+    TABLE_NAME = "PY_T_ReportEntry"
 
     key: str = column(
         "ID",

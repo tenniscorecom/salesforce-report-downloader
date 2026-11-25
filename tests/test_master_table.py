@@ -28,7 +28,7 @@ from src.report_master import MasterRow, column
 class Item(MasterRow):
     """検証用の1行。"""
 
-    SHEET_NAME = "一覧"
+    SHEET_NAME = "PY_一覧"
 
     key: str = column("ID", unique=True, help="管理番号")
     name: str = column("名前", help="人が読んで分かる名前")
@@ -47,7 +47,9 @@ def make_sheet(path: Path, rows: list[list], headers: list[str] | None = None) -
     actual_headers = headers or HEADERS
     table_rows = [dict(zip(actual_headers, row, strict=False)) for row in rows]
     with Excel(path) as excel:
-        excel.create_data_sheet("一覧").create_table("一覧", Table(actual_headers, table_rows))
+        excel.create_data_sheet("PY_一覧").create_table(
+            "PY_T_一覧", Table(actual_headers, table_rows)
+        )
     return path
 
 
@@ -163,7 +165,7 @@ class TestColumnAdded:
 
         @dataclass(frozen=True, kw_only=True)
         class WithNewColumn(MasterRow):
-            SHEET_NAME = "一覧"
+            SHEET_NAME = "PY_一覧"
 
             key: str = column("ID", unique=True)
             name: str = column("名前")
@@ -181,7 +183,7 @@ class TestColumnAdded:
 
         @dataclass(frozen=True, kw_only=True)
         class WithRequiredColumn(MasterRow):
-            SHEET_NAME = "一覧"
+            SHEET_NAME = "PY_一覧"
 
             key: str = column("ID", unique=True)
             name: str = column("名前")
@@ -271,7 +273,7 @@ class TestBlankPolicy:
 
         @dataclass(frozen=True, kw_only=True)
         class Strict(MasterRow):
-            SHEET_NAME = "一覧"
+            SHEET_NAME = "PY_一覧"
 
             key: str = column("ID")
             enabled: bool = column("有効", choices=("○", "×"))  # 既定値を持たせない
@@ -286,7 +288,7 @@ class TestBlankPolicy:
 
         @dataclass(frozen=True, kw_only=True)
         class WithMemo(MasterRow):
-            SHEET_NAME = "一覧"
+            SHEET_NAME = "PY_一覧"
 
             key: str = column("ID")
             memo: str = column("備考", default="")
@@ -466,7 +468,7 @@ class TestConvertTimeValueError:
         class WithTime(MasterRow):
             """時刻列を持つ検証用。"""
 
-            SHEET_NAME = "一覧"
+            SHEET_NAME = "PY_一覧"
 
             key: str = column("ID", unique=True, help="管理番号")
             at: dt.time = column("時刻", help="実行時刻")
@@ -490,7 +492,7 @@ class TestConvertTimeValueError:
         class WithOptionalTime(MasterRow):
             """``dt.time | None`` を持つ検証用。"""
 
-            SHEET_NAME = "一覧"
+            SHEET_NAME = "PY_一覧"
 
             key: str = column("ID", unique=True, help="管理番号")
             at: dt.time | None = column("時刻", default=None, help="空欄可")
@@ -564,7 +566,7 @@ class TestEnabledMarkReplacesToBool:
         class FreeBool(MasterRow):
             """``choices`` を持たない bool 列のテスト用。"""
 
-            SHEET_NAME = "一覧"
+            SHEET_NAME = "PY_一覧"
 
             key: str = column("ID", unique=True)
             enabled: bool = column("有効")  # choices なし
@@ -578,7 +580,7 @@ class TestEnabledMarkReplacesToBool:
             dict(zip(["ID", "有効"], ["1005", " 1 "], strict=True)),
         ]
         with Excel(path) as book:
-            book.create_data_sheet("一覧").create_table("一覧", Table(["ID", "有効"], rows))
+            book.create_data_sheet("PY_一覧").create_table("PY_T_一覧", Table(["ID", "有効"], rows))
 
         items = FreeBool.load(path)
         assert [item.enabled for item in items] == [True, False, True, True, True]
