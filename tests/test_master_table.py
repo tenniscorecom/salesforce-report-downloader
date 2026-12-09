@@ -47,9 +47,7 @@ def make_sheet(path: Path, rows: list[list], headers: list[str] | None = None) -
     actual_headers = headers or HEADERS
     table_rows = [dict(zip(actual_headers, row, strict=False)) for row in rows]
     with Excel(path) as excel:
-        excel.create_sheet("PY_一覧").create_table(
-            "PY_T_一覧", Table(actual_headers, table_rows)
-        )
+        excel.create_sheet("PY_一覧").create_table("PY_T_一覧", Table(actual_headers, table_rows))
     return path
 
 

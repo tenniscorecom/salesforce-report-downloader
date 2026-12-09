@@ -2150,9 +2150,7 @@ class TestDownloadScheduled:
             )
         ]
         with Excel(master) as book:
-            book.create_sheet("PY_管理表").create_table(
-                "PY_T_管理表", Table(HEADERS, table_rows)
-            )
+            book.create_sheet("PY_管理表").create_table("PY_T_管理表", Table(HEADERS, table_rows))
             book.create_sheet("PY_設定").create_table(
                 "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )
@@ -2633,9 +2631,7 @@ class TestUnscheduledReportIsSkipped:
             dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows
         ]
         with Excel(path) as book:
-            book.create_sheet("PY_管理表").create_table(
-                "PY_T_管理表", Table(HEADERS, table_rows)
-            )
+            book.create_sheet("PY_管理表").create_table("PY_T_管理表", Table(HEADERS, table_rows))
             book.create_sheet("PY_設定").create_table(
                 "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )

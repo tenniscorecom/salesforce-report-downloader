@@ -55,8 +55,8 @@ for item in Item.load():  # 読む（型変換・検証込み）
 
 **`SHEET_NAME` には Excel 上の実名（`PY_` 付き）を書く。** 上の例なら
 `SHEET_NAME = "PY_一覧"`。`comken.toolbox.excel.Excel` は**接頭辞を補わない**ので、
-コードに書いた文字列がそのまま Excel 上のシート名になる（`create_sheet()` /
-`data_sheet()` は `PY_` 始まりでない名前を受けると `ExcelError` で止まる）。
+コードに書いた文字列がそのまま Excel 上のシート名になる（`create_table()` /
+`write()` は `PY_` 始まりでないシートへ書こうとすると `ExcelError` で止まる）。
 テーブル名も同様に `PY_T_` 始まりで、**`TABLE_NAME` に実名を書く**（上の例なら
 `TABLE_NAME = "PY_T_Item"`）。
 

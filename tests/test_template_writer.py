@@ -363,9 +363,7 @@ class TestApplyScheduleDropdowns:
     def test_missing_schedule_sheet_raises(self, tmp_path):
         """「スケジュール」シートが無いブックでは SheetNotFoundError。"""
         with Excel(tmp_path / "no_sched.xlsx") as book:
-            book.create_sheet("PY_別のシート").create_table(
-                "PY_T_別のシート", Table(["列"], [])
-            )
+            book.create_sheet("PY_別のシート").create_table("PY_T_別のシート", Table(["列"], []))
         with pytest.raises(SheetNotFoundError):
             apply_schedule_dropdowns(tmp_path / "no_sched.xlsx")
 
