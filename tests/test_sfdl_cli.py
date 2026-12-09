@@ -57,7 +57,7 @@ def make_workbook(
     """
     with Excel(path) as book:
         if master_rows is not None:
-            book.create_data_sheet("PY_管理表").create_table(
+            book.create_sheet("PY_管理表").create_table(
                 "PY_T_管理表",
                 Table(
                     MASTER_HEADERS,
@@ -65,7 +65,7 @@ def make_workbook(
                 ),
             )
         if schedule_rows is not None:
-            book.create_data_sheet("PY_スケジュール").create_table(
+            book.create_sheet("PY_スケジュール").create_table(
                 "PY_T_スケジュール",
                 Table(
                     SCHEDULE_HEADERS,
@@ -73,7 +73,7 @@ def make_workbook(
                 ),
             )
         if settings_rows is not None:
-            book.create_data_sheet("PY_設定").create_table(
+            book.create_sheet("PY_設定").create_table(
                 "PY_T_設定",
                 Table(
                     GROUP_SETTINGS_HEADERS,

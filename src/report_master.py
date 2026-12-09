@@ -374,7 +374,7 @@ def read_raw_rows(source: Path, sheet_name: str) -> CoreTable:
         ExcelApplicationNotAvailableError: 未計算の数式セルが含まれていた場合。
     """
     with Excel(source, read_only=True) as excel:
-        raw_rows = excel.data_sheet(sheet_name).table().read()
+        raw_rows = excel.sheet(sheet_name).table().read()
     if any(
         isinstance(value, str) and value.startswith("=")
         for raw_row in raw_rows

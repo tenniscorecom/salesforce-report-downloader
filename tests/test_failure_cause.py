@@ -131,21 +131,21 @@ def _make_master(
 ) -> Path:
     """管理表・スケジュール・設定の3シートを持つブックを作る。"""
     with Excel(path) as book:
-        book.create_data_sheet("PY_管理表").create_table(
+        book.create_sheet("PY_管理表").create_table(
             "PY_T_管理表",
             Table(
                 MASTER_HEADERS,
                 [dict(zip(MASTER_HEADERS, row, strict=True)) for row in master_rows],
             ),
         )
-        book.create_data_sheet("PY_スケジュール").create_table(
+        book.create_sheet("PY_スケジュール").create_table(
             "PY_T_スケジュール",
             Table(
                 SCHEDULE_HEADERS,
                 [dict(zip(SCHEDULE_HEADERS, row, strict=True)) for row in schedule_rows],
             ),
         )
-        book.create_data_sheet("PY_設定").create_table(
+        book.create_sheet("PY_設定").create_table(
             "PY_T_設定",
             Table(
                 SETTINGS_HEADERS,

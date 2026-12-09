@@ -320,7 +320,7 @@ def _make_schedule_book(path: Path, rows: list[list]) -> Path:
     """「スケジュール」シートだけ持つ既存ブックを作る。"""
     table_rows = [dict(zip(SCHEDULE_HEADERS, row, strict=True)) for row in rows]
     with Excel(path) as book:
-        book.create_data_sheet(SCHEDULE_SHEET_NAME).create_table(
+        book.create_sheet(SCHEDULE_SHEET_NAME).create_table(
             "PY_T_スケジュール", Table(SCHEDULE_HEADERS, table_rows)
         )
     return path
@@ -363,7 +363,7 @@ class TestApplyScheduleDropdowns:
     def test_missing_schedule_sheet_raises(self, tmp_path):
         """「スケジュール」シートが無いブックでは SheetNotFoundError。"""
         with Excel(tmp_path / "no_sched.xlsx") as book:
-            book.create_data_sheet("PY_別のシート").create_table(
+            book.create_sheet("PY_別のシート").create_table(
                 "PY_T_別のシート", Table(["列"], [])
             )
         with pytest.raises(SheetNotFoundError):
@@ -837,7 +837,7 @@ class TestMigrateTemplate:
         # わざと逆順で列を書いた古いシートを作る
         legacy_headers = ["有効", "Salesforce URL", "概要", "担当者", "グループ", "ID"]
         with Excel(path) as book:
-            book.create_data_sheet("PY_管理表").create_table(
+            book.create_sheet("PY_管理表").create_table(
                 "PY_T_管理表",
                 Table(
                     legacy_headers,
@@ -966,7 +966,7 @@ class TestMigrateTemplate:
         # 先にマイグレーション用の既存ファイルを作る
         legacy_headers = ["有効", "Salesforce URL", "概要", "担当者", "グループ", "ID"]
         with Excel(path) as book:
-            book.create_data_sheet("PY_管理表").create_table(
+            book.create_sheet("PY_管理表").create_table(
                 "PY_T_管理表",
                 Table(
                     legacy_headers,
@@ -1035,21 +1035,21 @@ class TestMigrateCombinedWorkbook:
         schedule_headers = ScheduleRule.headers()
         settings_headers = GroupSetting.headers()
         with Excel(path) as book:
-            book.create_data_sheet(ReportEntry.SHEET_NAME).create_table(
+            book.create_sheet(ReportEntry.SHEET_NAME).create_table(
                 ReportEntry.TABLE_NAME,
                 Table(
                     report_headers,
                     [dict.fromkeys(report_headers, "") | {"ID": "1001"}],
                 ),
             )
-            book.create_data_sheet(ScheduleRule.SHEET_NAME).create_table(
+            book.create_sheet(ScheduleRule.SHEET_NAME).create_table(
                 ScheduleRule.TABLE_NAME,
                 Table(
                     schedule_headers,
                     [dict.fromkeys(schedule_headers, "") | {"スケジュールキー": "S001"}],
                 ),
             )
-            book.create_data_sheet(GroupSetting.SHEET_NAME).create_table(
+            book.create_sheet(GroupSetting.SHEET_NAME).create_table(
                 GroupSetting.TABLE_NAME,
                 Table(
                     settings_headers,

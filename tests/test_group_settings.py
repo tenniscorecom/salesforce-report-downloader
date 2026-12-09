@@ -30,7 +30,7 @@ def make_book_with_settings(path: Path, settings_rows: list[list]) -> Path:
     """「設定」シートだけを持つ Excel を作る。"""
     table_rows = [dict(zip(SETTINGS_HEADERS, row, strict=True)) for row in settings_rows]
     with Excel(path) as book:
-        book.create_data_sheet("PY_設定").create_table(
+        book.create_sheet("PY_設定").create_table(
             "PY_T_設定", Table(SETTINGS_HEADERS, table_rows)
         )
     return path

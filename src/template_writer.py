@@ -143,14 +143,14 @@ def _write_template_data_sheet(
     path: Path, row_cls: type[MasterRow], headers: list[str], rows_dicts: list[dict]
 ) -> None:
     """既存の同名シートを消して、見出し＋データ行の Excel テーブルを書く。"""
-    # 同名シートが残っていると ``create_data_sheet()`` が ``SheetAlreadyExistsError``
+    # 同名シートが残っていると ``create_sheet()`` が ``SheetAlreadyExistsError``
     # を投げるため、書き込み前に削除する。ファイルが無ければ何もしない
     _delete_existing_template_sheets(path, [row_cls.SHEET_NAME])
 
     # 空の雛形でも Excel テーブルを成立させるため、見出しだけを持つ Table を作る
     template_table = CoreTable(headers, rows_dicts)
     with Excel(path) as excel:
-        excel.create_data_sheet(row_cls.SHEET_NAME).create_table(row_cls.TABLE_NAME, template_table)
+        excel.create_sheet(row_cls.SHEET_NAME).create_table(row_cls.TABLE_NAME, template_table)
     logger.debug("雛形: データシート作成: path=%s, sheet=%s", path, row_cls.SHEET_NAME)
 
 
@@ -421,7 +421,7 @@ def _delete_existing_template_sheets(path: Path, data_sheet_names: list[str]) ->
 
     ``create_template()`` / ``create_combined_workbook()`` が、同じ名前のシートが
     既に存在する場合に ``SheetAlreadyExistsError`` で止まるのを避けるための準備。
-    書き込み直前に呼び出して、シートを消した状態で ``Excel.create_data_sheet()``
+    書き込み直前に呼び出して、シートを消した状態で ``Excel.create_sheet()``
     に進む。
 
     Args:
@@ -479,7 +479,7 @@ def _write_data_sheet(
     else:
         rows = [_row_to_dict(row, specs) for row in initial_rows]
     template_table = CoreTable(headers, rows)
-    excel.create_data_sheet(row_cls.SHEET_NAME).create_table(row_cls.TABLE_NAME, template_table)
+    excel.create_sheet(row_cls.SHEET_NAME).create_table(row_cls.TABLE_NAME, template_table)
 
 
 def _row_to_dict(row: MasterRow, specs: list[tuple[str, ColumnSpec, Any, Any]]) -> dict[str, Any]:
@@ -503,7 +503,7 @@ def _finalize_sheet(
     *,
     row_cls: type[MasterRow] | None = None,
 ) -> None:
-    """`create_data_sheet` で書き出したシートに雛形用の装飾を後付けする。
+    """`create_sheet` で書き出したシートに雛形用の装飾を後付けする。
 
     初期行は「本物のデータ」なので、背景色は付けない。``ScheduleRule`` の
     ときは「曜日」「日付」セルへの条件付き書式（取得頻度との矛盾を赤く

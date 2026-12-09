@@ -151,7 +151,7 @@ def test_record_writes_byte_identical_row_to_history_csv(
     from comken.toolbox.excel import Excel
 
     with Excel(master_path) as excel:
-        excel.create_data_sheet("PY_設定").create_table(
+        excel.create_sheet("PY_設定").create_table(
             "PY_T_設定", Table(["グループ", "ベースURL"], [])
         )
     monkeypatch.setattr(paths_module, "MASTER_PATH", master_path)
@@ -226,7 +226,7 @@ def test_record_writes_failure_row_with_unchanged_column_layout(
     from comken.toolbox.excel import Excel
 
     with Excel(master_path) as excel:
-        excel.create_data_sheet("PY_設定").create_table(
+        excel.create_sheet("PY_設定").create_table(
             "PY_T_設定", Table(["グループ", "ベースURL"], [])
         )
     monkeypatch.setattr(paths_module, "MASTER_PATH", master_path)
@@ -331,7 +331,7 @@ def history_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
     master_path = tmp_path / "管理表.xlsx"
     with Excel(master_path) as excel:
-        excel.create_data_sheet("PY_設定").create_table(
+        excel.create_sheet("PY_設定").create_table(
             "PY_T_設定", Table(["グループ", "ベースURL"], [])
         )
     monkeypatch.setattr(paths_module, "MASTER_PATH", master_path)

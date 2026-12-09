@@ -47,7 +47,7 @@ def make_sheet(path: Path, rows: list[list], headers: list[str] | None = None) -
     actual_headers = headers or HEADERS
     table_rows = [dict(zip(actual_headers, row, strict=False)) for row in rows]
     with Excel(path) as excel:
-        excel.create_data_sheet("PY_一覧").create_table(
+        excel.create_sheet("PY_一覧").create_table(
             "PY_T_一覧", Table(actual_headers, table_rows)
         )
     return path
@@ -580,7 +580,7 @@ class TestEnabledMarkReplacesToBool:
             dict(zip(["ID", "有効"], ["1005", " 1 "], strict=True)),
         ]
         with Excel(path) as book:
-            book.create_data_sheet("PY_一覧").create_table("PY_T_一覧", Table(["ID", "有効"], rows))
+            book.create_sheet("PY_一覧").create_table("PY_T_一覧", Table(["ID", "有効"], rows))
 
         items = FreeBool.load(path)
         assert [item.enabled for item in items] == [True, False, True, True, True]

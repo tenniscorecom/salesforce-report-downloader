@@ -179,16 +179,16 @@ def make_master(
             )
         )
     with Excel(path) as book:
-        book.create_data_sheet("PY_管理表").create_table("PY_T_管理表", Table(HEADERS, table_rows))
+        book.create_sheet("PY_管理表").create_table("PY_T_管理表", Table(HEADERS, table_rows))
         if schedule_table_rows:
-            book.create_data_sheet("PY_スケジュール").create_table(
+            book.create_sheet("PY_スケジュール").create_table(
                 "PY_T_スケジュール", Table(schedule_headers, schedule_table_rows)
             )
         if settings_rows is not None:
             settings_table_rows = [
                 dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows
             ]
-            book.create_data_sheet("PY_設定").create_table(
+            book.create_sheet("PY_設定").create_table(
                 "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )
     return path
@@ -2150,10 +2150,10 @@ class TestDownloadScheduled:
             )
         ]
         with Excel(master) as book:
-            book.create_data_sheet("PY_管理表").create_table(
+            book.create_sheet("PY_管理表").create_table(
                 "PY_T_管理表", Table(HEADERS, table_rows)
             )
-            book.create_data_sheet("PY_設定").create_table(
+            book.create_sheet("PY_設定").create_table(
                 "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )
         _patch_master_path(monkeypatch, master, tmp_path / "履歴.csv")
@@ -2633,10 +2633,10 @@ class TestUnscheduledReportIsSkipped:
             dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows
         ]
         with Excel(path) as book:
-            book.create_data_sheet("PY_管理表").create_table(
+            book.create_sheet("PY_管理表").create_table(
                 "PY_T_管理表", Table(HEADERS, table_rows)
             )
-            book.create_data_sheet("PY_設定").create_table(
+            book.create_sheet("PY_設定").create_table(
                 "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )
         return path
@@ -2979,17 +2979,17 @@ def make_master_with_schedule(
     ]
     schedule_table_rows = [dict(zip(schedule_headers, row, strict=True)) for row in schedule_rows]
     with Excel(path) as book:
-        book.create_data_sheet("PY_管理表").create_table(
+        book.create_sheet("PY_管理表").create_table(
             "PY_T_管理表", Table(master_headers, master_table_rows)
         )
-        book.create_data_sheet("PY_スケジュール").create_table(
+        book.create_sheet("PY_スケジュール").create_table(
             "PY_T_スケジュール", Table(schedule_headers, schedule_table_rows)
         )
         if settings_rows is not None:
             settings_table_rows = [
                 dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows
             ]
-            book.create_data_sheet("PY_設定").create_table(
+            book.create_sheet("PY_設定").create_table(
                 "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )
     return path
