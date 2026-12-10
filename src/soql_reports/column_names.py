@@ -107,8 +107,9 @@ def _read_rows(csv_path: Path) -> list[dict[str, str]]:
     ここではファイルが有る前提。
     """
     try:
-        with CSV(csv_path, read_only=True) as csv_file:
-            table = csv_file.read()
+        # 対応表は文字列の表なので、書いたとおりの文字列で読む（空のセルは ""）
+        with CSV(csv_path, read_only=True, dtype=str) as csv_file:
+            table = csv_file.read().fillna("")
     except CSVError as exc:
         # 見出しが無い／見出しに空欄・重複がある／文字コードを判定
         # できない／指定 encoding が使えない など、 comken 側のフォーマット
@@ -133,7 +134,9 @@ def _read_rows(csv_path: Path) -> list[dict[str, str]]:
             " 旧形式（管理番号 / 概要 を含む列構成）のファイルが残っていないか確認し、"
             "soql-collector を新しい版で実行し直して 列名の対応.csv を再生成してください。"
         )
-    return list(table.to_rows())
+    return [
+        {str(key): str(value) for key, value in row.items()} for row in table.to_dict("records")
+    ]
 
 
 def load_column_names_for(

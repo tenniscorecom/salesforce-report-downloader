@@ -13,8 +13,8 @@ from __future__ import annotations
 import datetime as dt
 from pathlib import Path
 
+import pandas as pd
 import pytest
-from comken.core.table import Table
 from comken.exceptions import ComkenError
 from comken.toolbox.csv import CSV
 from comken.toolbox.excel import Excel
@@ -133,23 +133,26 @@ def _make_master(
     with Excel(path) as book:
         book.create_sheet("PY_管理表").create_table(
             "PY_T_管理表",
-            Table(
-                MASTER_HEADERS,
+            pd.DataFrame(
                 [dict(zip(MASTER_HEADERS, row, strict=True)) for row in master_rows],
+                columns=MASTER_HEADERS,
+                dtype=object,
             ),
         )
         book.create_sheet("PY_スケジュール").create_table(
             "PY_T_スケジュール",
-            Table(
-                SCHEDULE_HEADERS,
+            pd.DataFrame(
                 [dict(zip(SCHEDULE_HEADERS, row, strict=True)) for row in schedule_rows],
+                columns=SCHEDULE_HEADERS,
+                dtype=object,
             ),
         )
         book.create_sheet("PY_設定").create_table(
             "PY_T_設定",
-            Table(
-                SETTINGS_HEADERS,
+            pd.DataFrame(
                 [dict(zip(SETTINGS_HEADERS, row, strict=True)) for row in settings_rows],
+                columns=SETTINGS_HEADERS,
+                dtype=object,
             ),
         )
     return path
@@ -188,8 +191,8 @@ def test_unregistered_group_is_recorded_as_config(tmp_path, monkeypatch) -> None
     with pytest.raises(ScheduledDownloadFailedError):
         download_scheduled()
 
-    with CSV(history_path) as csv_file:
-        rows = csv_file.read()
+    with CSV(history_path, dtype=str) as csv_file:
+        rows = csv_file.read().fillna("").to_dict("records")
     assert len(rows) == 1
     assert rows[0]["成否"] == "失敗"
     assert rows[0]["原因区分"] == "設定"

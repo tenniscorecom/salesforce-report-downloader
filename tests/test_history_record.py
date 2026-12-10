@@ -147,12 +147,12 @@ def test_record_writes_byte_identical_row_to_history_csv(
     import src.paths as paths_module
 
     master_path = tmp_path / "管理表.xlsx"
-    from comken.core.table import Table
+    import pandas as pd
     from comken.toolbox.excel import Excel
 
     with Excel(master_path) as excel:
         excel.create_sheet("PY_設定").create_table(
-            "PY_T_設定", Table(["グループ", "ベースURL"], [])
+            "PY_T_設定", pd.DataFrame([], columns=["グループ", "ベースURL"], dtype=object)
         )
     monkeypatch.setattr(paths_module, "MASTER_PATH", master_path)
     monkeypatch.setattr(
@@ -222,12 +222,12 @@ def test_record_writes_failure_row_with_unchanged_column_layout(
     import src.paths as paths_module
 
     master_path = tmp_path / "管理表.xlsx"
-    from comken.core.table import Table
+    import pandas as pd
     from comken.toolbox.excel import Excel
 
     with Excel(master_path) as excel:
         excel.create_sheet("PY_設定").create_table(
-            "PY_T_設定", Table(["グループ", "ベースURL"], [])
+            "PY_T_設定", pd.DataFrame([], columns=["グループ", "ベースURL"], dtype=object)
         )
     monkeypatch.setattr(paths_module, "MASTER_PATH", master_path)
     monkeypatch.setattr(
@@ -324,7 +324,7 @@ def history_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     以外の例外を ``resolved_folder()`` がそのまま伝播するため、設定シートの
     「グループ」列に登録が無い状態で呼び出される必要がある）。
     """
-    from comken.core.table import Table
+    import pandas as pd
     from comken.toolbox.excel import Excel
 
     import src.paths as paths_module
@@ -332,7 +332,7 @@ def history_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     master_path = tmp_path / "管理表.xlsx"
     with Excel(master_path) as excel:
         excel.create_sheet("PY_設定").create_table(
-            "PY_T_設定", Table(["グループ", "ベースURL"], [])
+            "PY_T_設定", pd.DataFrame([], columns=["グループ", "ベースURL"], dtype=object)
         )
     monkeypatch.setattr(paths_module, "MASTER_PATH", master_path)
     monkeypatch.setattr(

@@ -9,8 +9,8 @@
 from pathlib import Path
 from unittest.mock import patch
 
+import pandas as pd
 import pytest
-from comken.core.table import Table
 from comken.exceptions import SalesforceReportIDNotFoundError
 from comken.toolbox.excel import Excel
 
@@ -58,7 +58,9 @@ def make_master(path: Path, headers: list[str], rows: list[list]) -> Path:
     """管理表（Excel）を作る。"""
     table_rows = [dict(zip(headers, row, strict=True)) for row in rows]
     with Excel(path) as book:
-        book.create_sheet("PY_管理表").create_table("PY_T_管理表", Table(headers, table_rows))
+        book.create_sheet("PY_管理表").create_table(
+            "PY_T_管理表", pd.DataFrame(table_rows, columns=headers, dtype=object)
+        )
     return path
 
 

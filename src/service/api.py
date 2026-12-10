@@ -11,7 +11,7 @@ r"""src/service/api.py — Report API 経由の取得。
 
 from __future__ import annotations
 
-from comken.core.table.model import Table
+import pandas as pd
 from comken.toolbox.salesforce.sites import site_for
 
 from src.sheets.master import ReportEntry
@@ -20,7 +20,7 @@ from src.sheets.master import ReportEntry
 def fetch_via_api(
     entry: ReportEntry,
     filters: list[dict] | None,
-) -> Table:
+) -> pd.DataFrame:
     """通常の Report API で取得する。
 
     2000 件超で打ち切られたときの ``SalesforceReportTruncatedError`` は

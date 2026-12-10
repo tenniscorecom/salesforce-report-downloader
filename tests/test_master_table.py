@@ -9,8 +9,8 @@ import typing
 from dataclasses import dataclass
 from pathlib import Path
 
+import pandas as pd
 import pytest
-from comken.core.table import Table
 from comken.exceptions import (
     ComkenFileNotFoundError,
     ExcelApplicationNotAvailableError,
@@ -47,7 +47,9 @@ def make_sheet(path: Path, rows: list[list], headers: list[str] | None = None) -
     actual_headers = headers or HEADERS
     table_rows = [dict(zip(actual_headers, row, strict=False)) for row in rows]
     with Excel(path) as excel:
-        excel.create_sheet("PY_一覧").create_table("PY_T_一覧", Table(actual_headers, table_rows))
+        excel.create_sheet("PY_一覧").create_table(
+            "PY_T_一覧", pd.DataFrame(table_rows, columns=actual_headers, dtype=object)
+        )
     return path
 
 
@@ -557,7 +559,7 @@ class TestEnabledMarkReplacesToBool:
         なることを保証するため、テスト用 ``Item`` を継承して ``choices`` を
         外した型を使う）。
         """
-        from comken.core.table import Table
+        import pandas as pd
         from comken.toolbox.excel import Excel
 
         @dataclass(frozen=True, kw_only=True)
@@ -578,7 +580,9 @@ class TestEnabledMarkReplacesToBool:
             dict(zip(["ID", "有効"], ["1005", " 1 "], strict=True)),
         ]
         with Excel(path) as book:
-            book.create_sheet("PY_一覧").create_table("PY_T_一覧", Table(["ID", "有効"], rows))
+            book.create_sheet("PY_一覧").create_table(
+                "PY_T_一覧", pd.DataFrame(rows, columns=["ID", "有効"], dtype=object)
+            )
 
         items = FreeBool.load(path)
         assert [item.enabled for item in items] == [True, False, True, True, True]

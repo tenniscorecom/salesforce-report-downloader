@@ -26,8 +26,8 @@ from pathlib import Path
 from typing import ClassVar
 from unittest.mock import MagicMock, patch
 
+import pandas as pd
 import pytest
-from comken.core.table import Table
 from comken.toolbox.csv import CSV
 
 from src import paths as paths_module
@@ -165,7 +165,7 @@ def _output_folder(tmp_path: Path, monkeypatch) -> Path:
     return folder
 
 
-def _fake_site(table: Table) -> MagicMock:
+def _fake_site(table: pd.DataFrame) -> MagicMock:
     """``bulk_query()`` が ``table`` を返す偽の site を作る。
 
     件数比較の ``request()`` は ``RowCount`` が無い形にして WARNING で
@@ -213,8 +213,7 @@ class TestContractSampleSave:
             allow_empty=False,
             use_soql=True,
         )
-        table = Table(
-            ["Id", "Name", "Amount", "Account.Name"],
+        table = pd.DataFrame(
             [
                 {
                     "Id": "001",
@@ -223,6 +222,8 @@ class TestContractSampleSave:
                     "Account.Name": "取引先A",
                 },
             ],
+            columns=["Id", "Name", "Amount", "Account.Name"],
+            dtype=object,
         )
 
         # 列名の置き換えは取得側（``fetch_via_soql()``）で行われる
@@ -231,11 +232,11 @@ class TestContractSampleSave:
 
         saved = save_report(entry, fetched)
 
-        with CSV(saved, read_only=True) as csv_file:
-            result = csv_file.read()
+        with CSV(saved, read_only=True, dtype=str) as csv_file:
+            result = csv_file.read().fillna("")
         # ``Opportunity`` の行だけが残り、 表示名が ``Id`` 以外で見出しになっている
-        assert result.columns == ["Id", "商談名", "金額", "取引先名"]
-        assert result.to_rows() == [
+        assert list(result.columns) == ["Id", "商談名", "金額", "取引先名"]
+        assert result.to_dict("records") == [
             {
                 "Id": "001",
                 "商談名": "山田",

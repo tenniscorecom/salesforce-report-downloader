@@ -16,8 +16,8 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+import pandas as pd
 from comken.core.dates import now as clock_now
-from comken.core.table.model import Table
 from comken.core.timer import measure
 from comken.exceptions import (
     ComkenError,
@@ -105,7 +105,7 @@ def download_scheduled(
     project: str = "定期実行",
     *,
     filters_by_report: dict[str, list[dict]] | None = None,
-    fetch_browser: Callable[[ReportEntry], Table] | None = None,
+    fetch_browser: Callable[[ReportEntry], pd.DataFrame] | None = None,
 ) -> list[Path]:
     """管理表で有効なレポートをまとめて取得する。
 
@@ -195,7 +195,7 @@ def _download_scheduled_locked(
     project: str,
     *,
     filters_by_report: dict[str, list[dict]] | None,
-    fetch_browser: Callable[[ReportEntry], Table] | None,
+    fetch_browser: Callable[[ReportEntry], pd.DataFrame] | None,
 ) -> list[Path]:
     """``download_scheduled()`` のロック取得後に動く本体。
 
@@ -302,7 +302,7 @@ def _is_browser_target(entry: ReportEntry) -> bool:
 def _split_browser_targets(
     targets: list,
     filters_by_report: dict[str, list[dict]],
-    fetch_browser: Callable[[ReportEntry], Table] | None,
+    fetch_browser: Callable[[ReportEntry], pd.DataFrame] | None,
 ) -> list:
     """ブラウザ経由の行と、それ以外の行に分け、**この実行で取る方だけ**を返す。
 
@@ -341,7 +341,7 @@ def _execute_each_target(
     project: str,
     filters_by_report: dict[str, list[dict]],
     current: dt.datetime,
-    fetch_browser: Callable[[ReportEntry], Table] | None,
+    fetch_browser: Callable[[ReportEntry], pd.DataFrame] | None,
 ) -> tuple[list[Path], list[str], BaseException | None]:
     """1 件ずつ ``_download()`` を呼び、 成功 / 失敗を集計する。
 
@@ -459,7 +459,7 @@ class _Attempt:
     def record_success(
         self,
         path: Path,
-        rows: Table,
+        rows: pd.DataFrame,
         *,
         route: str = "",
     ) -> None:
@@ -475,7 +475,7 @@ class _Attempt:
             schedule_key=self._schedule_key,
             route=route,
         )
-        if rows:
+        if len(rows):
             logger.info("取得しました: %s（%d 行 / %.1f 秒）", path, len(rows), seconds)
         else:
             logger.info("取得しました: %s（0 件 / 0件ありのため正常）", path)
@@ -528,7 +528,7 @@ def _download(
     schedule_start_time: dt.time | None = None,
     filters: list[dict] | None = None,
     current: dt.datetime,
-    fetch_browser: Callable[[ReportEntry], Table] | None = None,
+    fetch_browser: Callable[[ReportEntry], pd.DataFrame] | None = None,
     progress: tuple[int, int] | None = None,
 ) -> Path:
     """1件を取得して保存し、成否を履歴に残す。

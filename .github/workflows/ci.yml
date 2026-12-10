@@ -47,7 +47,9 @@ jobs:
           # 状態になる（実際 comken 側で 0.15 と 0.16 の差で 12 ファイルが不一致になった）。
           # 上げるときは手元でも同じ版に上げ、ruff format をかけ直してから変更する。
           # ruff はこのリポジトリの .venv に合わせているため、comken の CI（ruff==0.15.21）とは版が違う。
-          pip install pytest==9.1.1 ruff==0.16.5 pyright==1.1.411
+          # pandas-stubs は comken の CI と同じ版。無いと pyright が pandas の型を推測できず、
+          # 手元（stubs あり）と結果がずれる。
+          pip install pytest==9.1.1 ruff==0.16.5 pyright==1.1.411 pandas-stubs==3.1.2.261202
 
       - name: Ruff lint
         run: ruff check .

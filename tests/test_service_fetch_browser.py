@@ -19,8 +19,8 @@ import logging
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pandas as pd
 import pytest
-from comken.core.table import Table
 from comken.exceptions import LoginFailedError, SalesforceReportTruncatedError
 from comken.services.salesforce_downloader.history import (
     COLUMNS,
@@ -144,13 +144,14 @@ def _make_master(path: Path, master_rows: list[list[str]], *, settings_rows) -> 
     ]
     with Excel(path) as book:
         book.create_sheet("PY_管理表").create_table(
-            "PY_T_管理表", Table(MASTER_HEADERS, table_rows)
+            "PY_T_管理表", pd.DataFrame(table_rows, columns=MASTER_HEADERS, dtype=object)
         )
         book.create_sheet("PY_スケジュール").create_table(
-            "PY_T_スケジュール", Table(SCHEDULE_HEADERS, schedule_rows)
+            "PY_T_スケジュール", pd.DataFrame(schedule_rows, columns=SCHEDULE_HEADERS, dtype=object)
         )
         book.create_sheet("PY_設定").create_table(
-            "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
+            "PY_T_設定",
+            pd.DataFrame(settings_table_rows, columns=GROUP_SETTINGS_HEADERS, dtype=object),
         )
     return path
 
@@ -202,7 +203,9 @@ def _fake_salesforce(rows=None) -> MagicMock:
     """report.get() が Table を返す Salesforce クライアント。"""
     values = ROWS if rows is None else rows
     client = MagicMock()
-    client.__enter__.return_value.report.get.return_value = Table(["名前", "金額"], values)
+    client.__enter__.return_value.report.get.return_value = pd.DataFrame(
+        values, columns=["名前", "金額"], dtype=object
+    )
     return MagicMock(return_value=client)
 
 
@@ -210,8 +213,8 @@ def _history_rows(env: dict) -> list[dict]:
     """履歴 CSV を読み返す（無ければ空リスト）。"""
     if not env["history_path"].exists():
         return []
-    with CSV(env["history_path"], read_only=True) as csv_file:
-        return csv_file.read().to_rows()
+    with CSV(env["history_path"], read_only=True, dtype=str) as csv_file:
+        return csv_file.read().fillna("").to_dict("records")
 
 
 def _write_success_history(history_path: Path, *, key: str, schedule_key: str) -> None:
@@ -291,7 +294,7 @@ class TestWithFetchBrowser:
 
         def _fetch_browser(entry):
             called.append(entry)
-            return Table(["名前", "金額"], ROWS)
+            return pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object)
 
         with (
             patch("src.service.api.site_for") as api_site,
@@ -327,7 +330,7 @@ class TestWithFetchBrowser:
 
         def _fetch_browser(entry):
             called.append(entry)
-            return Table(["名前", "金額"], ROWS)
+            return pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object)
 
         with patch("src.service.api.site_for") as api_site:
             saved = download_scheduled(fetch_browser=_fetch_browser)
@@ -351,7 +354,7 @@ class TestWithFetchBrowser:
 
         def _fetch_browser(entry):
             called.append(entry)
-            return Table(["名前", "金額"], ROWS)
+            return pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object)
 
         with (
             patch("src.service.api.site_for") as api_site,
@@ -373,7 +376,7 @@ class TestWithFetchBrowser:
         def _fetch_browser(entry):
             if entry.key == "1001":
                 raise LoginFailedError("MFA が承認されませんでした")
-            return Table(["名前", "金額"], ROWS)
+            return pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object)
 
         with (
             patch("src.service.api.site_for", return_value=_fake_salesforce()),

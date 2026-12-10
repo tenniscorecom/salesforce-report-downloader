@@ -19,8 +19,8 @@ from dataclasses import replace
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pandas as pd
 import pytest
-from comken.core.table import Table
 from comken.toolbox.csv import CSV
 from comken.toolbox.excel import Excel
 
@@ -106,12 +106,15 @@ def _make_master_with_two_reports(
     ]
 
     with Excel(master_path) as book:
-        book.create_sheet("PY_管理表").create_table("PY_T_管理表", Table(HEADERS, table_rows))
+        book.create_sheet("PY_管理表").create_table(
+            "PY_T_管理表", pd.DataFrame(table_rows, columns=HEADERS, dtype=object)
+        )
         book.create_sheet("PY_スケジュール").create_table(
-            "PY_T_スケジュール", Table(schedule_headers, schedule_rows)
+            "PY_T_スケジュール", pd.DataFrame(schedule_rows, columns=schedule_headers, dtype=object)
         )
         book.create_sheet("PY_設定").create_table(
-            "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_rows_dict)
+            "PY_T_設定",
+            pd.DataFrame(settings_rows_dict, columns=GROUP_SETTINGS_HEADERS, dtype=object),
         )
 
     return master_path
@@ -159,8 +162,9 @@ def paths_two_reports(tmp_path, monkeypatch):
 
 def _read_history(history_path: Path) -> list[dict[str, str]]:
     """履歴 CSV を ``list[dict]`` で読む。"""
-    with CSV(history_path) as csv_file:
-        return [dict(row) for row in csv_file.read().to_rows()]
+    with CSV(history_path, dtype=str) as csv_file:
+        records = csv_file.read().fillna("").to_dict("records")
+    return [{str(key): str(value) for key, value in row.items()} for row in records]
 
 
 def _enable_1002(monkeypatch, *, url: str, use_soql: bool) -> None:
@@ -203,11 +207,11 @@ class _TransformRaises(SoqlReport):
     def soql(self) -> str:
         return "SELECT Id, StageName, Amount FROM Opportunity"
 
-    def transform(self, table: Table) -> Table:  # type: ignore[override]
+    def transform(self, table: pd.DataFrame) -> pd.DataFrame:  # type: ignore[override]
         raise ValueError("bad row in transform")
 
 
-def _fake_salesforce_bulk_query_returning_table(table: Table) -> MagicMock:
+def _fake_salesforce_bulk_query_returning_table(table: pd.DataFrame) -> MagicMock:
     """``bulk_query()`` が ``table`` を返し、 件数比較の ``request()`` が
     ``RowCount`` 無し（WARNING で握りつぶされて続行する）のを返す偽 Salesforce。"""
     client = MagicMock()
@@ -239,7 +243,7 @@ class TestDownloadScheduledTransformFailure:
         # ``_registry.registered_reports()`` が ``_TransformRaises`` だけを返す
         monkeypatch.setattr(_registry, "registered_reports", lambda: (_TransformRaises,))
 
-        soql_table = Table(["Id"], [{"Id": "001"}])
+        soql_table = pd.DataFrame([{"Id": "001"}], columns=["Id"], dtype=object)
 
         # ``fake_salesforce`` （Report API の戻り値） と
         # ``_fake_salesforce_bulk_query_returning_table`` （SOQL の戻り値） を
@@ -302,14 +306,14 @@ class TestDownloadScheduledTransformFailure:
             def soql(self) -> str:
                 return "SELECT Id, StageName, Amount FROM Opportunity"
 
-            def transform(self, table: Table) -> Table:  # type: ignore[override]
+            def transform(self, table: pd.DataFrame) -> pd.DataFrame:  # type: ignore[override]
                 raise ValueError(f"bad row: {marker}")
 
         _enable_1002(monkeypatch, url=URL_B, use_soql=True)
         _patch_clock(monkeypatch)
         monkeypatch.setattr(_registry, "registered_reports", lambda: (_TransformRaisesMarker,))
 
-        soql_table = Table(["Id"], [{"Id": "001"}])
+        soql_table = pd.DataFrame([{"Id": "001"}], columns=["Id"], dtype=object)
 
         def _site_for(url):
             if "FGHIJ" in url:
@@ -369,7 +373,7 @@ class TestDownloadScheduledIncompleteSoql:
         _patch_clock(monkeypatch)
         monkeypatch.setattr(_registry, "registered_reports", lambda: (_IncompleteSoqlReport,))
 
-        soql_table = Table(["Id"], [{"Id": "001"}])
+        soql_table = pd.DataFrame([{"Id": "001"}], columns=["Id"], dtype=object)
 
         def _site_for(url):
             # 未完成印で止まるので、 ``bulk_query()`` は呼ばれない想定
@@ -428,7 +432,7 @@ class TestDownloadScheduledIncompleteSoql:
         _patch_clock(monkeypatch)
         monkeypatch.setattr(_registry, "registered_reports", lambda: (_IncompleteWithMarker,))
 
-        soql_table = Table(["Id"], [{"Id": "001"}])
+        soql_table = pd.DataFrame([{"Id": "001"}], columns=["Id"], dtype=object)
 
         def _site_for(url):
             if "FGHIJ" in url:

@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
-from comken.core.table.model import Table as CoreTable
+import pandas as pd
 from comken.exceptions import ComkenFileNotFoundError, SheetNotFoundError
 from comken.toolbox.excel import Excel
 from openpyxl import Workbook, load_workbook
@@ -147,8 +147,8 @@ def _write_template_data_sheet(
     # を投げるため、書き込み前に削除する。ファイルが無ければ何もしない
     _delete_existing_template_sheets(path, [row_cls.SHEET_NAME])
 
-    # 空の雛形でも Excel テーブルを成立させるため、見出しだけを持つ Table を作る
-    template_table = CoreTable(headers, rows_dicts)
+    # 空の雛形でも Excel テーブルを成立させるため、見出しを必ず持つ表を作る
+    template_table = pd.DataFrame(rows_dicts, columns=headers)
     with Excel(path) as excel:
         excel.create_sheet(row_cls.SHEET_NAME).create_table(row_cls.TABLE_NAME, template_table)
     logger.debug("雛形: データシート作成: path=%s, sheet=%s", path, row_cls.SHEET_NAME)
@@ -478,7 +478,7 @@ def _write_data_sheet(
         rows = existing_rows
     else:
         rows = [_row_to_dict(row, specs) for row in initial_rows]
-    template_table = CoreTable(headers, rows)
+    template_table = pd.DataFrame(rows, columns=headers)
     excel.create_sheet(row_cls.SHEET_NAME).create_table(row_cls.TABLE_NAME, template_table)
 
 

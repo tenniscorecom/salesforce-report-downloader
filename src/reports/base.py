@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from typing import ClassVar
 
-from comken.core.table.model import Table
+import pandas as pd
 
 
 class SoqlReport:
@@ -99,41 +99,39 @@ class SoqlReport:
         """実行する SOQL クエリ文字列を返す。サブクラスで実装する。"""
         raise NotImplementedError
 
-    def transform(self, table: Table) -> Table:
-        """SOQL で取った Table を保存用に加工して返す。
+    def transform(self, table: pd.DataFrame) -> pd.DataFrame:
+        """SOQL で取った表（DataFrame）を保存用に加工して返す。
 
         ``fetch_via_soql()`` の中で 取得（``bulk_query()`` / ``query()``）の
         直後、 件数の比較（``CHECK_COUNT``）と同じ接続のうち、 **列名を
-        置き換えたあと** の Table に対して呼ばれる（レポートの総件数と
+        置き換えたあと** の表に対して呼ばれる（レポートの総件数と
         比べられるのは加工前の件数なので、 件数の比較は列名の置き換えより
         先に行う）。
-        返した Table がそのまま CSV に書かれる。
+        返した表がそのまま CSV に書かれる（欠損値は空のセルになる）。
 
         受け取る ``table`` の列名は **置き換え後の表示名**（``COLUMN_NAMES`` /
         ``列名の対応.csv`` で置き換えたもの。 対応が無い列は SOQL の API 名の
-        まま）。 返した ``Table`` には加工で新しく作った列が残っていてもよく、
+        まま）。 返した表には加工で新しく作った列が残っていてもよく、
         その列はそのまま CSV に出る。
 
         **既定は何もしない**（受け取った ``table`` をそのまま返す）。 サマリー
         レポートを Python で組み立てる用途以外は上書きしなくてよい。
-        例外が起きた／ ``Table`` 以外を返した場合は ``SoqlTransformError``
+        例外が起きた／ DataFrame 以外を返した場合は ``SoqlTransformError``
         に包まれて、 そのレポートだけの失敗として記録される（次レポートの取得は続く）。
         0 行を返したときは既存の ``ALLOW_EMPTY`` 判定がそのまま動く。
 
         Examples:
-            ``Table`` の ``filter`` / ``select`` / ``group_by`` を使う
-            （列は表示名を書く）::
+            行を絞る（列は表示名を書く）::
 
                 def transform(self, table):
-                    return table.filter(lambda r: r["ステージ"] == "成約済み")
+                    return table[table["ステージ"] == "成約済み"]
 
-            ``group_by`` で集計する::
+            ``groupby`` で集計する（Bulk の値は文字列なので数値にしてから足す）::
 
                 def transform(self, table):
-                    rows = [
-                        {"ステージ": name, "金額合計": sum(int(r["金額"]) for r in sub)}
-                        for name, sub in table.group_by("ステージ").items()
-                    ]
-                    return Table(["ステージ", "金額合計"], rows)
+                    amounts = table.assign(金額=pd.to_numeric(table["金額"]))
+                    return amounts.groupby("ステージ", as_index=False).agg(
+                        金額合計=("金額", "sum")
+                    )
         """
         return table

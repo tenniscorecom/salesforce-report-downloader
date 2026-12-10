@@ -263,7 +263,7 @@ WinActor からの呼び出しが前回実行と重なった場合（前回の�
 
 ### comken への依存
 
-このバッチは comken を**外部ライブラリとして**利用する。`Table` /
+このバッチは comken を**外部ライブラリとして**利用する。
 `CSV` / `Excel` / `site_for` / `SalesforceBase` / `ComkenError` /
 `core.discovery` など、Salesforce レポート取得に必要な共通機能は引き続き
 comken から import する。

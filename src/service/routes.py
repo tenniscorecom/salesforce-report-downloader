@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-from comken.core.table.model import Table
+import pandas as pd
 from comken.exceptions import SalesforceReportTruncatedError
 from comken.services.salesforce_downloader.history import (
     ROUTE_API,
@@ -41,7 +41,7 @@ logger = logging.getLogger("src.service")
 def planned_route(
     entry: ReportEntry,
     *,
-    fetch_browser: Callable[[ReportEntry], Table] | None = None,
+    fetch_browser: Callable[[ReportEntry], pd.DataFrame] | None = None,
 ) -> str:
     """``fetch_report()`` と同じ優先順位で「予定していた経路」を返す。
 
@@ -75,7 +75,7 @@ def check_browser_filters(entry: ReportEntry, filters: list[dict] | None) -> Non
 
 def check_browser_run_filters(
     filters_by_report: dict[str, list[dict]] | None,
-    fetch_browser: Callable[[ReportEntry], Table] | None,
+    fetch_browser: Callable[[ReportEntry], pd.DataFrame] | None,
 ) -> None:
     """``fetch_browser`` と実行時フィルタを同時に指定していれば ``ValueError``。
 
@@ -99,9 +99,9 @@ def fetch_report(
     entry: ReportEntry,
     filters: list[dict] | None = None,
     *,
-    fetch_browser: Callable[[ReportEntry], Table] | None = None,
-) -> tuple[str, Table]:
-    """管理表の列に応じて取得経路を選び、``(経路, 取得した Table)`` を返す。
+    fetch_browser: Callable[[ReportEntry], pd.DataFrame] | None = None,
+) -> tuple[str, pd.DataFrame]:
+    """管理表の列に応じて取得経路を選び、``(経路, 取得した DataFrame)`` を返す。
 
     **``fetch_browser`` が渡されているときは経路に関係なくブラウザで取る。**
     対象選定で選ばれた、当日まだ取れていない行を全部ブラウザで取るのが目的で、

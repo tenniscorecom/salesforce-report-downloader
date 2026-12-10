@@ -173,18 +173,18 @@ class ColumnNamesCSVFormatError(DownloaderError):
 
 
 class SoqlTransformError(DownloaderError):
-    """``SoqlReport.transform()`` の実行中に例外が起きた／戻り値が Table でない
+    """``SoqlReport.transform()`` の実行中に例外が起きた／戻り値が DataFrame でない
 
-    ``transform()`` は取得した Table を加工して保存用の Table を返す関数。人が書く Python
+    ``transform()`` は取得した表（DataFrame）を加工して保存用の表を返す関数。人が書く Python
     なので ``KeyError`` など ``ComkenError`` 系でない例外が出やすく、そのままでは 1 本の
     ミスで他のレポートの取得が止まる。そこで中で起きた例外は ``DownloaderError`` 系に
     包み直して、取得フローがまとめて拾えるようにする（``from exc`` で ``__cause__`` に残す）。
-    戻り値が ``Table`` でない場合も同じ例外にする。
+    戻り値が DataFrame でない場合も同じ例外にする。
 
     メッセージには **行の値は出さない**（元の例外クラス名と失敗した事実だけ）。
 
     発生箇所: ``src/service/soql.py`` の ``fetch_via_soql()``
-    （列名を置き換えた Table に対して呼ばれる）。
+    （列名を置き換えた表に対して呼ばれる）。
 
     対処:
         ``src/reports/<ファイル>.py`` の ``transform()`` を見直す。 ``SoqlReport``

@@ -13,8 +13,8 @@ from types import ModuleType
 from typing import ClassVar
 from unittest.mock import patch
 
+import pandas as pd
 import pytest
-from comken.core.table import Table
 from comken.exceptions import DownloaderError
 
 from src.exceptions import SoqlReportNotRegisteredError
@@ -394,41 +394,46 @@ class TestApplyColumnNames:
 
     def test_replaces_only_headers(self):
         """値・行順・列順は変わらず、見出しだけ置き換わる。"""
-        table = Table(["Id", "Name"], [{"Id": "1", "Name": "山田"}])
+        table = pd.DataFrame([{"Id": "1", "Name": "山田"}], columns=["Id", "Name"], dtype=object)
         result = apply_column_names(_ColumnNamesReport, table)
-        assert result.columns == ["Id", "名前"]  # Amount は COLUMN_NAMES に無いので残る
-        assert result.to_rows() == [{"Id": "1", "名前": "山田"}]
+        assert list(result.columns) == ["Id", "名前"]  # Amount は COLUMN_NAMES に無いので残る
+        assert result.to_dict("records") == [{"Id": "1", "名前": "山田"}]
 
     def test_keeps_columns_not_in_column_names(self):
         """``COLUMN_NAMES`` に無い列は API 名のまま。"""
-        table = Table(["Id", "Name", "Amount"], [{"Id": "1", "Name": "x", "Amount": "100"}])
+        table = pd.DataFrame(
+            [{"Id": "1", "Name": "x", "Amount": "100"}],
+            columns=["Id", "Name", "Amount"],
+            dtype=object,
+        )
         # ``_ColumnNamesReport.COLUMN_NAMES`` は ``Name`` / ``Amount`` のみ
         result = apply_column_names(_ColumnNamesReport, table)
-        assert result.columns == ["Id", "名前", "金額"]
-        assert result.to_rows() == [{"Id": "1", "名前": "x", "金額": "100"}]
+        assert list(result.columns) == ["Id", "名前", "金額"]
+        assert result.to_dict("records") == [{"Id": "1", "名前": "x", "金額": "100"}]
 
     def test_ignores_keys_not_in_result(self):
         """結果に無いキーは無視される（SOQL を変えても対応表を貼り直さずに済む）。"""
-        table = Table(["Id", "Name"], [{"Id": "1", "Name": "x"}])
+        table = pd.DataFrame([{"Id": "1", "Name": "x"}], columns=["Id", "Name"], dtype=object)
         # ``_ColumnNamesExtraReport`` の ``Missing`` キーは結果に無いので無視
         result = apply_column_names(_ColumnNamesExtraReport, table)
-        assert result.columns == ["Id", "名前"]
-        assert result.to_rows() == [{"Id": "1", "名前": "x"}]
+        assert list(result.columns) == ["Id", "名前"]
+        assert result.to_dict("records") == [{"Id": "1", "名前": "x"}]
 
     def test_empty_column_names_returns_input_unchanged(self):
         """``COLUMN_NAMES`` が空なら入力がそのまま返る（オブジェクト同一でなくてよい）。"""
-        table = Table(["Id", "Name"], [{"Id": "1", "Name": "x"}])
+        table = pd.DataFrame([{"Id": "1", "Name": "x"}], columns=["Id", "Name"], dtype=object)
         result = apply_column_names(_ColumnNamesEmptyReport, table)
-        assert result.columns == ["Id", "Name"]
-        assert result.to_rows() == [{"Id": "1", "Name": "x"}]
+        assert list(result.columns) == ["Id", "Name"]
+        assert result.to_dict("records") == [{"Id": "1", "Name": "x"}]
 
     def test_raises_when_headers_collide(self):
         """置き換え後の見出しが 2 つ以上重なるとエラー。"""
         from src.exceptions import SoqlColumnNameConflictError
 
-        table = Table(
-            ["Id", "Name", "Account.Name"],
+        table = pd.DataFrame(
             [{"Id": "1", "Name": "x", "Account.Name": "y"}],
+            columns=["Id", "Name", "Account.Name"],
+            dtype=object,
         )
         with pytest.raises(SoqlColumnNameConflictError) as caught:
             apply_column_names(_ColumnNamesOverlapReport, table)
@@ -448,7 +453,9 @@ class TestApplyColumnNames:
         """
         from src.exceptions import SoqlColumnNameConflictError
 
-        table = Table(["Id", "A", "B"], [{"Id": "1", "A": "x", "B": "y"}])
+        table = pd.DataFrame(
+            [{"Id": "1", "A": "x", "B": "y"}], columns=["Id", "A", "B"], dtype=object
+        )
         with pytest.raises(SoqlColumnNameConflictError) as caught:
             apply_column_names(_ColumnNamesMergeExistingReport, table)
         # ``KEY`` と、衝突した見出し ``B``、元の列名 ``A`` / ``B`` が両方出ている
