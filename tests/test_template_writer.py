@@ -10,8 +10,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-import pandas as pd
 import pytest
+from comken.core.table import Table
 from comken.exceptions import SheetNotFoundError
 from comken.toolbox.excel import Excel
 from openpyxl import load_workbook
@@ -321,7 +321,7 @@ def _make_schedule_book(path: Path, rows: list[list]) -> Path:
     table_rows = [dict(zip(SCHEDULE_HEADERS, row, strict=True)) for row in rows]
     with Excel(path) as book:
         book.create_sheet(SCHEDULE_SHEET_NAME).create_table(
-            "PY_T_スケジュール", pd.DataFrame(table_rows, columns=SCHEDULE_HEADERS, dtype=object)
+            "PY_T_スケジュール", Table(SCHEDULE_HEADERS, table_rows)
         )
     return path
 
@@ -363,9 +363,7 @@ class TestApplyScheduleDropdowns:
     def test_missing_schedule_sheet_raises(self, tmp_path):
         """「スケジュール」シートが無いブックでは SheetNotFoundError。"""
         with Excel(tmp_path / "no_sched.xlsx") as book:
-            book.create_sheet("PY_別のシート").create_table(
-                "PY_T_別のシート", pd.DataFrame([], columns=["列"], dtype=object)
-            )
+            book.create_sheet("PY_別のシート").create_table("PY_T_別のシート", Table(["列"], []))
         with pytest.raises(SheetNotFoundError):
             apply_schedule_dropdowns(tmp_path / "no_sched.xlsx")
 
@@ -839,7 +837,8 @@ class TestMigrateTemplate:
         with Excel(path) as book:
             book.create_sheet("PY_管理表").create_table(
                 "PY_T_管理表",
-                pd.DataFrame(
+                Table(
+                    legacy_headers,
                     [
                         dict(
                             zip(
@@ -849,8 +848,6 @@ class TestMigrateTemplate:
                             )
                         ),
                     ],
-                    columns=legacy_headers,
-                    dtype=object,
                 ),
             )
         create_template(path, ReportEntry)
@@ -969,7 +966,8 @@ class TestMigrateTemplate:
         with Excel(path) as book:
             book.create_sheet("PY_管理表").create_table(
                 "PY_T_管理表",
-                pd.DataFrame(
+                Table(
+                    legacy_headers,
                     [
                         dict(
                             zip(
@@ -979,8 +977,6 @@ class TestMigrateTemplate:
                             )
                         ),
                     ],
-                    columns=legacy_headers,
-                    dtype=object,
                 ),
             )
         create_combined_workbook(path)
@@ -1039,26 +1035,23 @@ class TestMigrateCombinedWorkbook:
         with Excel(path) as book:
             book.create_sheet(ReportEntry.SHEET_NAME).create_table(
                 ReportEntry.TABLE_NAME,
-                pd.DataFrame(
+                Table(
+                    report_headers,
                     [dict.fromkeys(report_headers, "") | {"ID": "1001"}],
-                    columns=report_headers,
-                    dtype=object,
                 ),
             )
             book.create_sheet(ScheduleRule.SHEET_NAME).create_table(
                 ScheduleRule.TABLE_NAME,
-                pd.DataFrame(
+                Table(
+                    schedule_headers,
                     [dict.fromkeys(schedule_headers, "") | {"スケジュールキー": "S001"}],
-                    columns=schedule_headers,
-                    dtype=object,
                 ),
             )
             book.create_sheet(GroupSetting.SHEET_NAME).create_table(
                 GroupSetting.TABLE_NAME,
-                pd.DataFrame(
+                Table(
+                    settings_headers,
                     [dict.fromkeys(settings_headers, "") | {"グループ": "営業本部"}],
-                    columns=settings_headers,
-                    dtype=object,
                 ),
             )
         create_combined_workbook(path)

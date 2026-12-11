@@ -23,8 +23,8 @@ patch するだけで全箇所に反映される（``src/service/`` 内のロー
 import datetime as dt
 from pathlib import Path
 
-import pandas as pd
 import pytest
+from comken.core.table import Table
 from comken.toolbox.excel import Excel
 
 import src.paths as paths_module
@@ -61,16 +61,13 @@ def make_master(path: Path, rows: list[list], settings_rows: list[list] | None =
     """管理表（Excel）を作る。設定シートも一緒に作るかは ``settings_rows`` で切り替える。"""
     table_rows = [dict(zip(HEADERS, row, strict=True)) for row in rows]
     with Excel(path) as book:
-        book.create_sheet("PY_管理表").create_table(
-            "PY_T_管理表", pd.DataFrame(table_rows, columns=HEADERS, dtype=object)
-        )
+        book.create_sheet("PY_管理表").create_table("PY_T_管理表", Table(HEADERS, table_rows))
         if settings_rows is not None:
             settings_table_rows = [
                 dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows
             ]
             book.create_sheet("PY_設定").create_table(
-                "PY_T_設定",
-                pd.DataFrame(settings_table_rows, columns=GROUP_SETTINGS_HEADERS, dtype=object),
+                "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )
     return path
 
@@ -289,20 +286,19 @@ class TestOverwriteColumnMissing:
                 )
             )
         ]
-        import pandas as pd
+        from comken.core.table.model import Table as CoreTable
         from comken.toolbox.excel import Excel
 
         master_path = tmp_path / "legacy_master.xlsx"
         with Excel(master_path) as book:
             book.create_sheet("PY_管理表").create_table(
-                "PY_T_管理表", pd.DataFrame(legacy_row, columns=legacy_headers, dtype=object)
+                "PY_T_管理表", CoreTable(legacy_headers, legacy_row)
             )
             book.create_sheet("PY_設定").create_table(
                 "PY_T_設定",
-                pd.DataFrame(
+                CoreTable(
+                    ["グループ", "ベースURL"],
                     [{"グループ": "営業本部", "ベースURL": str(base_path)}],
-                    columns=["グループ", "ベースURL"],
-                    dtype=object,
                 ),
             )
         monkeypatch.setattr(paths_module, "MASTER_PATH", master_path)

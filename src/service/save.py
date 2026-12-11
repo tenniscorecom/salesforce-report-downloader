@@ -18,8 +18,8 @@ import logging
 import os
 from pathlib import Path
 
-import pandas as pd
 from comken.core.files import atomic_write
+from comken.core.table.model import Table
 from comken.runtime import is_dry_run
 from comken.toolbox.csv import CSV
 
@@ -55,7 +55,7 @@ def require_folder(entry: ReportEntry) -> None:
 
 def save_report(
     entry: ReportEntry,
-    table: pd.DataFrame,
+    table: Table,
     *,
     schedule_run_time: dt.time | None = None,
     current: dt.datetime | None = None,
@@ -63,7 +63,7 @@ def save_report(
     """行数と `allow_empty` に応じて保存先へ書き込み、書き終わったパスを返す。
 
     0 行・`allow_empty` × → `EmptyReportError`（=失敗）／○ → 空 CSV を置く。
-    ``report.get()`` が返す DataFrame の列を使うため、0 行でも Salesforce の
+    ``report.get()`` が返す ``Table.columns`` を使うため、0 行でも Salesforce の
     メタデータから得た見出しを保存する。
 
     **列の無い表を保存するときは WARNING を 1 行出す**（見出しの無い 0 バイトの
@@ -106,8 +106,7 @@ def save_report(
 
     **列名の置き換えはここでは行わない。** SOQL 経由のレポートの列名は
     ``src.service.soql`` の ``fetch_via_soql()`` が取得時に置き換える
-    （``transform()`` の前）。ここは受け取った DataFrame をそのまま CSV に書く
-    （欠損値は空のセルになる）。
+    （``transform()`` の前）。ここは受け取った ``Table`` をそのまま CSV に書く。
     """
     base = paths.output_path(entry, schedule_run_time, now=current)
     # 障害調査時に「どのパスに書こうとして何が起きなかったか」を追えるよう、
@@ -120,7 +119,7 @@ def save_report(
     final_path: Path | None = None
     try:
         # 問い合わせは成功したが明細が無い。**0件あり × なら失敗扱い、○ なら正常終了**
-        if len(table) == 0 and not entry.allow_empty:
+        if not table and not entry.allow_empty:
             raise EmptyReportError(entry.key, entry.summary, entry.url)
         # **dry-run は副作用を出さない契約。** ファイルも一時ファイルも作らない。
         # 戻り値は「保存しようとしたパス」と同じ ``base``（連番探索は行わない。
@@ -153,7 +152,7 @@ def _prepare_output_directory(base: Path) -> None:
         base.parent.mkdir(exist_ok=True)
 
 
-def _warn_columns_are_empty(entry: ReportEntry, table: pd.DataFrame) -> None:
+def _warn_columns_are_empty(entry: ReportEntry, table: Table) -> None:
     """列の無い表を保存するとき、WARNING を 1 行出す。
 
     **列が無いと見出しも無いので、0 バイトのファイルになる。** 0 バイト検査は
@@ -161,7 +160,7 @@ def _warn_columns_are_empty(entry: ReportEntry, table: pd.DataFrame) -> None:
     動きは変えない（``USE_BULK=False`` の SOQL が 0 件のときに起こる）ため、
     気づけるように警告だけ残す。
     """
-    if len(table.columns):
+    if table.columns:
         return
     logger.warning(
         "見出しの無い空のファイルを保存しました: 管理番号=%s, 概要=%s"
@@ -191,7 +190,7 @@ def _finalize_save(tmp_path: Path, base: Path, entry: ReportEntry) -> Path:
     return paths.move_into_place(tmp_path, base, entry.key)
 
 
-def _verify_saved_file_not_empty(final_path: Path, table: pd.DataFrame, entry: ReportEntry) -> None:
+def _verify_saved_file_not_empty(final_path: Path, table: Table, entry: ReportEntry) -> None:
     """保存先が 0 バイトなら ``SavedFileEmptyError`` で落とす。
 
     保存先（ファイルサーバー）のクォータが足りないと、書き込みはエラーにならずに
@@ -199,7 +198,7 @@ def _verify_saved_file_not_empty(final_path: Path, table: pd.DataFrame, entry: R
     成功扱いにしないための検査。 ``table.columns`` が空のときは見出しも無いので
     検査しない（書きようが無い）。 dry-run はこの手前で ``return`` 済み。
     """
-    if len(table.columns) == 0:
+    if not table.columns:
         return
     size = final_path.stat().st_size
     if size == 0:
@@ -219,7 +218,7 @@ def _cleanup_failed_save(tmp_path: Path, final_path: Path | None) -> None:
     tmp_path.unlink(missing_ok=True)
 
 
-def _write_csv(path: Path, table: pd.DataFrame) -> None:
+def _write_csv(path: Path, table: Table) -> None:
     """一時ファイルへ CSV を書く。
 
     複数のプロジェクトが同時に呼ぶので、直接書くと**読んでいる最中のファイルが
@@ -231,11 +230,5 @@ def _write_csv(path: Path, table: pd.DataFrame) -> None:
     が ``os.rename`` で移す。上書きしない）。``_write_csv()`` の引数は
     単に「**ここに書く**」パスで、本関数の動作は変えていない。
     """
-    if len(table.columns) == 0:
-        # comken の CSV は列の無い表を「今の列のまま 0 行にする」指定として扱い、
-        # 新しいファイルでは列が決まらずに止まる。見出しも無い空のファイルを直接作る
-        with atomic_write(path) as tmp:
-            tmp.write_bytes(b"")
-        return
     with atomic_write(path) as tmp, CSV(tmp) as csv_file:
         csv_file.replace(table)

@@ -69,6 +69,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, ClassVar, Self
 
+from comken.core.table.model import Table as CoreTable
 from comken.core.text import is_enabled_mark
 from comken.core.timer import measure
 from comken.exceptions import (
@@ -352,11 +353,9 @@ def _is_blank(raw: dict[str, Any]) -> bool:
     return all(value in (None, "") for value in raw.values())
 
 
-def read_raw_rows(source: Path, sheet_name: str) -> list[dict[str, Any]]:
-    """指定シートを「Excel の生 dict のリスト」として読む。
-
-    値はセルの値のまま（空のセルは ``None``）。pandas に列の型を推測させると、
-    空のセルがある整数の列が ``1001.0`` になるため ``dtype=object`` で読む。
+def read_raw_rows(source: Path, sheet_name: str) -> CoreTable:
+    """指定シートを「Excel の生 dict のリスト」として読む（実体は `Table`、dict の
+    イテレータとして使える）。
 
     ``MasterRow.load()`` も ``schedule.load_schedule()`` も、Excel の開き方・未計算の
     数式判定をここで揃える。
@@ -374,10 +373,8 @@ def read_raw_rows(source: Path, sheet_name: str) -> list[dict[str, Any]]:
         SheetNotFoundError: ``sheet_name`` がブックに無い場合。
         ExcelApplicationNotAvailableError: 未計算の数式セルが含まれていた場合。
     """
-    with Excel(source, read_only=True, dtype=object) as excel:
-        frame = excel.sheet(sheet_name).table().read()
-    # 見出しは comken が文字列にしている
-    raw_rows = [{str(key): value for key, value in row.items()} for row in frame.to_dict("records")]
+    with Excel(source, read_only=True) as excel:
+        raw_rows = excel.sheet(sheet_name).table().read()
     if any(
         isinstance(value, str) and value.startswith("=")
         for raw_row in raw_rows

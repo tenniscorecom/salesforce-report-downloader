@@ -13,9 +13,9 @@ import logging
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pandas as pd
 import pytest
 from comken import dry_run
+from comken.core.table import Table
 from comken.exceptions import (
     HistoryLockTimeoutError,
     HistoryWriteError,
@@ -179,21 +179,17 @@ def make_master(
             )
         )
     with Excel(path) as book:
-        book.create_sheet("PY_管理表").create_table(
-            "PY_T_管理表", pd.DataFrame(table_rows, columns=HEADERS, dtype=object)
-        )
+        book.create_sheet("PY_管理表").create_table("PY_T_管理表", Table(HEADERS, table_rows))
         if schedule_table_rows:
             book.create_sheet("PY_スケジュール").create_table(
-                "PY_T_スケジュール",
-                pd.DataFrame(schedule_table_rows, columns=schedule_headers, dtype=object),
+                "PY_T_スケジュール", Table(schedule_headers, schedule_table_rows)
             )
         if settings_rows is not None:
             settings_table_rows = [
                 dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows
             ]
             book.create_sheet("PY_設定").create_table(
-                "PY_T_設定",
-                pd.DataFrame(settings_table_rows, columns=GROUP_SETTINGS_HEADERS, dtype=object),
+                "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )
     return path
 
@@ -306,9 +302,7 @@ def fake_salesforce(rows: list[dict] | None = None) -> MagicMock:
     """report.get() が Table を返す Salesforce クライアント。"""
     values = ROWS if rows is None else rows
     client = MagicMock()
-    client.__enter__.return_value.report.get.return_value = pd.DataFrame(
-        values, columns=["名前", "金額"], dtype=object
-    )
+    client.__enter__.return_value.report.get.return_value = Table(["名前", "金額"], values)
     site = MagicMock(return_value=client)
     return site
 
@@ -477,11 +471,11 @@ class TestDownloadScheduledRecord:
         assert len(csv_paths) == 1
         assert csv_paths[0].is_file()
         # CSV として読み戻せる
-        with CSV(csv_paths[0], read_only=True, dtype=str) as csv_file:
-            assert csv_file.read().fillna("").to_dict("records") == ROWS
+        with CSV(csv_paths[0], read_only=True) as csv_file:
+            assert csv_file.read().to_rows() == ROWS
 
     def test_csv_path_is_accessible_after_construction(self, paths):
-        with CSV(paths["history_path"], dtype=str) as csv_file:
+        with CSV(paths["history_path"]) as csv_file:
             assert csv_file.path == paths["history_path"]
 
     def test_fetches_again_even_if_already_downloaded_today(self, paths):
@@ -651,7 +645,7 @@ class TestDownloadScheduledRecord:
         時点で最終パス（``{KEY}_{日付}_{時刻}.csv``）が無いことを assert する。
         """
         entry = load_master(paths["master_path"])["1001"]
-        table = pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object)
+        table = Table(["名前", "金額"], ROWS)
         summary_dir = paths["base_path"] / paths["summary_folder_1001"]
         summary_dir.mkdir(exist_ok=True)
         original_write_csv = save_module._write_csv
@@ -678,7 +672,7 @@ class TestDownloadScheduledRecord:
         経路で両方が片付けられることを検証する。
         """
         entry = load_master(paths["master_path"])["1001"]
-        table = pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object)
+        table = Table(["名前", "金額"], ROWS)
         summary_dir = paths["base_path"] / paths["summary_folder_1001"]
 
         def failing_write(path, table):
@@ -746,7 +740,7 @@ class TestDownloadScheduledRecord:
         （次のテストの独立性を保つ）。
         """
         entry = load_master(paths["master_path"])["1001"]
-        table = pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object)
+        table = Table(["名前", "金額"], ROWS)
         summary_dir = paths["base_path"] / paths["summary_folder_1001"]
         summary_dir.mkdir(exist_ok=True)
         # 出力パスを固定（``clock_now`` で揺れないように）
@@ -1024,8 +1018,8 @@ class TestHistory:
             pytest.raises(ScheduledDownloadFailedError),
         ):
             download_scheduled()
-        with CSV(history_path, dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(history_path) as csv_file:
+            rows = csv_file.read()
             assert len(rows) == 1
             row = rows[0]
             assert row["成否"] == "失敗"
@@ -1076,8 +1070,8 @@ class TestHistory:
             pytest.raises(ScheduledDownloadFailedError),
         ):
             download_scheduled()
-        with CSV(history_path, dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(history_path) as csv_file:
+            rows = csv_file.read()
             assert len(rows) == 1
             row = rows[0]
             assert row["成否"] == "失敗"
@@ -1580,7 +1574,7 @@ class TestHistory:
         self._seed_legacy_history(history_path, header=legacy_header, row=legacy_row)
 
         # ``CSV._write`` の呼び出し回数と、そのとき書き出される行数を数える。
-        # ``_append()`` 内の ``with CSV(..., dtype=str) as csv_file:`` の ``__exit__``
+        # ``_append()`` 内の ``with CSV(...) as csv_file:`` の ``__exit__``
         # が 1 回だけ呼ばれることを確認する
         original_write = csv_file_module.CSV._write
         calls: list[int] = []
@@ -1649,8 +1643,8 @@ class TestHistory:
             pytest.raises(ScheduledDownloadFailedError),
         ):
             download_scheduled()
-        with CSV(history_path, dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(history_path) as csv_file:
+            rows = csv_file.read()
             assert len(rows) == 1
             row = rows[0]
             assert row["成否"] == "失敗"
@@ -1699,8 +1693,8 @@ class TestHistory:
             pytest.raises(ScheduledDownloadFailedError),
         ):
             download_scheduled()
-        with CSV(history_path, dtype=str) as csv_file:
-            row = csv_file.read().fillna("").iloc[-1]
+        with CSV(history_path) as csv_file:
+            row = csv_file.read()[-1]
             assert row["原因区分"] == "設定"
 
     def test_cause_is_salesforce_when_request_fails(self, tmp_path, monkeypatch):
@@ -1741,8 +1735,8 @@ class TestHistory:
             pytest.raises(ScheduledDownloadFailedError),
         ):
             download_scheduled()
-        with CSV(history_path, dtype=str) as csv_file:
-            row = csv_file.read().fillna("").iloc[-1]
+        with CSV(history_path) as csv_file:
+            row = csv_file.read()[-1]
             assert row["原因区分"] == "Salesforce"
 
     def test_cause_is_empty_data_when_report_is_empty(self, paths):
@@ -1807,8 +1801,8 @@ class TestHistory:
             pytest.raises(ScheduledDownloadFailedError),
         ):
             download_scheduled()
-        with CSV(history_path, dtype=str) as csv_file:
-            row = csv_file.read().fillna("").iloc[-1]
+        with CSV(history_path) as csv_file:
+            row = csv_file.read()[-1]
             assert row["原因区分"] == "ファイル"
 
     def test_cause_is_program_when_unexpected_error_raises(self, tmp_path, monkeypatch):
@@ -1845,8 +1839,8 @@ class TestHistory:
             pytest.raises(TypeError),
         ):
             download_scheduled()
-        with CSV(history_path, dtype=str) as csv_file:
-            row = csv_file.read().fillna("").iloc[-1]
+        with CSV(history_path) as csv_file:
+            row = csv_file.read()[-1]
             assert row["原因区分"] == "プログラム"
 
     # ── 履歴CSVの文字コードは変えない ────────────────────────────────
@@ -2131,7 +2125,7 @@ class TestDownloadScheduled:
         # 警告回帰テストの位置づけ（``TestUnscheduledReportIsSkipped`` が
         # 機能テスト、 ここでは「``make_master`` を経由しない経路でも警告が出る」
         # という表現テスト）。
-        import pandas as pd
+        from comken.core.table import Table
         from comken.toolbox.excel import Excel
 
         master = tmp_path / "管理表.xlsx"
@@ -2156,12 +2150,9 @@ class TestDownloadScheduled:
             )
         ]
         with Excel(master) as book:
-            book.create_sheet("PY_管理表").create_table(
-                "PY_T_管理表", pd.DataFrame(table_rows, columns=HEADERS, dtype=object)
-            )
+            book.create_sheet("PY_管理表").create_table("PY_T_管理表", Table(HEADERS, table_rows))
             book.create_sheet("PY_設定").create_table(
-                "PY_T_設定",
-                pd.DataFrame(settings_table_rows, columns=GROUP_SETTINGS_HEADERS, dtype=object),
+                "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )
         _patch_master_path(monkeypatch, master, tmp_path / "履歴.csv")
         fixed_now = dt.datetime(2026, 1, 5, 9, 0)  # noqa: DTZ001 — テスト用に意図的に固定した tz-naive な datetime
@@ -2315,8 +2306,8 @@ class TestDownloadScheduled:
         assert site.return_value.__enter__.return_value.report.get.call_count == 1
         assert [path.name.split("_")[0] for path in saved] == ["1001"]
         # 履歴の「スケジュールキー」列が S002 だけであること（S001 は記録されない）
-        with CSV(tmp_path / "履歴.csv", dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(tmp_path / "履歴.csv") as csv_file:
+            rows = csv_file.read()
         assert len(rows) == 1
         assert rows[0]["管理番号"] == "1001"
         assert rows[0]["スケジュールキー"] == "S002"
@@ -2441,8 +2432,8 @@ class TestScheduleDedup:
         saved = list(summary_dir.glob("1001_*.csv"))
         assert len(saved) == 1
         # 履歴の「スケジュールキー」列に、根拠のキーが記録されている
-        with CSV(tmp_path / "履歴.csv", dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(tmp_path / "履歴.csv") as csv_file:
+            rows = csv_file.read()
         assert len(rows) == 1
         assert rows[0]["管理番号"] == "1001"
         assert rows[0]["スケジュールキー"] == "S001"
@@ -2548,8 +2539,8 @@ class TestScheduleDedup:
             download_scheduled()
 
         # 失敗時の履歴行の「スケジュールキー」列に、空でない根拠キーが入っている
-        with CSV(tmp_path / "履歴.csv", dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(tmp_path / "履歴.csv") as csv_file:
+            rows = csv_file.read()
         assert len(rows) == 1
         assert rows[0]["管理番号"] == "1001"
         assert rows[0]["成否"] == "失敗"
@@ -2591,8 +2582,8 @@ class TestScheduleDedup:
         ):
             download_scheduled()
         # 履歴には S_WED が記録されている
-        with CSV(tmp_path / "履歴.csv", dtype=str) as csv_file:
-            first_rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(tmp_path / "履歴.csv") as csv_file:
+            first_rows = csv_file.read()
         assert len(first_rows) == 1
         assert first_rows[0]["スケジュールキー"] == "S_WED"
 
@@ -2608,8 +2599,8 @@ class TestScheduleDedup:
         ):
             saved2 = download_scheduled()
         assert [path.name.split("_")[0] for path in saved2] == ["1001"]
-        with CSV(tmp_path / "履歴.csv", dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(tmp_path / "履歴.csv") as csv_file:
+            rows = csv_file.read()
         # S_MON の成功履歴が増える
         keys = sorted(row["スケジュールキー"] for row in rows)
         assert keys == ["S_MON", "S_WED"]
@@ -2629,7 +2620,7 @@ class TestUnscheduledReportIsSkipped:
         ブックを作る。 ``make_master()`` はスケジュール行を自動生成するため、
         このテストクラスでは直接 ``Excel`` を組み立てる。
         """
-        import pandas as pd
+        from comken.core.table import Table
         from comken.toolbox.excel import Excel
 
         table_rows = [
@@ -2640,12 +2631,9 @@ class TestUnscheduledReportIsSkipped:
             dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows
         ]
         with Excel(path) as book:
-            book.create_sheet("PY_管理表").create_table(
-                "PY_T_管理表", pd.DataFrame(table_rows, columns=HEADERS, dtype=object)
-            )
+            book.create_sheet("PY_管理表").create_table("PY_T_管理表", Table(HEADERS, table_rows))
             book.create_sheet("PY_設定").create_table(
-                "PY_T_設定",
-                pd.DataFrame(settings_table_rows, columns=GROUP_SETTINGS_HEADERS, dtype=object),
+                "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )
         return path
 
@@ -2988,26 +2976,24 @@ def make_master_with_schedule(
     schedule_table_rows = [dict(zip(schedule_headers, row, strict=True)) for row in schedule_rows]
     with Excel(path) as book:
         book.create_sheet("PY_管理表").create_table(
-            "PY_T_管理表", pd.DataFrame(master_table_rows, columns=master_headers, dtype=object)
+            "PY_T_管理表", Table(master_headers, master_table_rows)
         )
         book.create_sheet("PY_スケジュール").create_table(
-            "PY_T_スケジュール",
-            pd.DataFrame(schedule_table_rows, columns=schedule_headers, dtype=object),
+            "PY_T_スケジュール", Table(schedule_headers, schedule_table_rows)
         )
         if settings_rows is not None:
             settings_table_rows = [
                 dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows
             ]
             book.create_sheet("PY_設定").create_table(
-                "PY_T_設定",
-                pd.DataFrame(settings_table_rows, columns=GROUP_SETTINGS_HEADERS, dtype=object),
+                "PY_T_設定", Table(GROUP_SETTINGS_HEADERS, settings_table_rows)
             )
     return path
 
 
-def _history_rows(paths: dict) -> list[dict]:
-    with CSV(paths["history_path"], dtype=str) as csv_file:
-        return csv_file.read().fillna("").to_dict("records")
+def _history_rows(paths: dict) -> Table:
+    with CSV(paths["history_path"]) as csv_file:
+        return csv_file.read()
 
 
 # ── 1 実行の基準日時を固定（日付またぎ対策） ──────────────────────────────
@@ -3083,8 +3069,8 @@ class TestFixedCurrentAcrossExecution:
         )
 
         # 履歴の「実行日時」は開始時刻（2026-09-16 23:59:50）で固定されている
-        with CSV(history_path, dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(history_path) as csv_file:
+            rows = csv_file.read()
         assert len(rows) == 1
         assert rows[0]["実行日時"] == "2026-09-16 23:59:50", (
             f"履歴の実行日時が開始時刻ではない: {rows[0]['実行日時']!r}"
@@ -3175,8 +3161,8 @@ class TestAllowEmpty:
         # ファイルは作られない
         assert list(base_path.glob("1001_*.csv")) == []
         # 履歴には `データなし` が残る（取得成功・保存未到達の組合せのみ取り得る）
-        with CSV(history_path, dtype=str) as csv_file:
-            row = csv_file.read().fillna("").iloc[-1]
+        with CSV(history_path) as csv_file:
+            row = csv_file.read()[-1]
             assert row["成否"] == "失敗"
             assert row["Salesforce取得結果"] == "成功"
             assert row["保存結果"] == ""
@@ -3224,12 +3210,12 @@ class TestAllowEmpty:
         summary_dir = base_path / _summary_folder_name("顧客一覧")
         saved = list(summary_dir.glob("1001_*.csv"))
         assert len(saved) == 1
-        with CSV(saved[0], read_only=True, dtype=str) as csv_file:
-            assert list(csv_file.read().fillna("").columns) == ["名前", "金額"]
+        with CSV(saved[0], read_only=True) as csv_file:
+            assert csv_file.read().columns == ["名前", "金額"]
 
         # 履歴は成功・取得件数 0・原因区分 空
-        with CSV(history_path, dtype=str) as csv_file:
-            row = csv_file.read().fillna("").iloc[-1]
+        with CSV(history_path) as csv_file:
+            row = csv_file.read()[-1]
             assert row["成否"] == "成功"
             assert row["Salesforce取得結果"] == "成功"
             assert row["保存結果"] == "成功"
@@ -3276,9 +3262,9 @@ class TestAllowEmpty:
         summary_dir = base_path / _summary_folder_name("顧客一覧")
         saved = list(summary_dir.glob("1001_*.csv"))
         assert len(saved) == 1
-        with CSV(saved[0], read_only=True, dtype=str) as csv_file:
-            reader = csv_file.read().fillna("")
-        assert reader.to_dict("records") == []
+        with CSV(saved[0], read_only=True) as csv_file:
+            reader = csv_file.read()
+        assert reader.to_rows() == []
 
     def test_master_without_allow_empty_column_defaults_to_no(self, tmp_path, monkeypatch):
         """4. `0件あり` の列が無い管理表でも読める（既定 `×` として扱われる）。"""
@@ -3383,7 +3369,7 @@ class TestAllowEmpty:
 
         def _run(report_id):
             rows = [] if report_id == "00O5g00000ABCDE" else ROWS
-            return pd.DataFrame(rows, columns=["名前", "金額"], dtype=object)
+            return Table(["名前", "金額"], rows)
 
         client.__enter__.return_value.report.get.side_effect = _run
         site.return_value = client
@@ -3395,8 +3381,8 @@ class TestAllowEmpty:
         names = sorted(path.name.split("_")[0] for path in saved)
         assert names == ["1001", "1002"]
         # 履歴を確認: "1001" は成功・0件、"1002" も成功・2件
-        with CSV(history_path, dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(history_path) as csv_file:
+            rows = csv_file.read()
             by_key = {row["管理番号"]: row for row in rows}
             assert by_key["1001"]["成否"] == "成功"
             assert by_key["1001"]["取得件数"] == "0"
@@ -3545,7 +3531,7 @@ class TestSavedFileEmpty:
         （一時ファイルも ``rename`` で消えているので ``missing_ok=True`` で安全）。
         """
         entry = load_master(paths["master_path"])["1001"]
-        table = pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object)
+        table = Table(["名前", "金額"], ROWS)
 
         def empty_write(path, table):
             # ``_write_csv()`` が 2026-10 から一時ファイル（``~`` プレフィックス）
@@ -3569,7 +3555,7 @@ class TestSavedFileEmpty:
     def test_save_logs_byte_count_on_success(self, paths, caplog):
         """正常に ``_write_csv`` が走ったときは例外にならず、保存バイト数のログが出る。"""
         entry = load_master(paths["master_path"])["1001"]
-        table = pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object)
+        table = Table(["名前", "金額"], ROWS)
 
         with caplog.at_level(logging.INFO, logger="src.service"):
             path = save_module.save_report(entry, table)
@@ -3644,7 +3630,7 @@ class TestOverwriteMode:
         （渡さないと ``clock_now()`` の値で揺れ、HHMM がテストのたびに変わる）。
         """
         entry = self._entry(paths, overwrite=True)
-        table = pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object)
+        table = Table(["名前", "金額"], ROWS)
         fixed_now = dt.datetime(2026, 9, 18, 9, 30)  # noqa: DTZ001
         run_time = dt.time(9, 30)
         with patch("src.service.api.site_for", return_value=fake_salesforce()):
@@ -3672,7 +3658,7 @@ class TestOverwriteMode:
         with patch("src.service.api.site_for", return_value=fake_salesforce(first_rows)):
             save_module.save_report(
                 entry,
-                pd.DataFrame(first_rows, columns=["名前", "金額"], dtype=object),
+                Table(["名前", "金額"], first_rows),
                 schedule_run_time=run_time,
                 current=fixed_now,
             )
@@ -3685,7 +3671,7 @@ class TestOverwriteMode:
         with patch("src.service.api.site_for", return_value=fake_salesforce(second_rows)):
             second_path = save_module.save_report(
                 entry,
-                pd.DataFrame(second_rows, columns=["名前", "金額"], dtype=object),
+                Table(["名前", "金額"], second_rows),
                 schedule_run_time=run_time,
                 current=fixed_now,
             )
@@ -3694,8 +3680,8 @@ class TestOverwriteMode:
         assert [p.name for p in after_files] == ["1001_0930.csv"]
         assert second_path.name == "1001_0930.csv"
         # 中身が 2 回目の内容に置き換わっている
-        with CSV(second_path, read_only=True, dtype=str) as csv_file:
-            assert csv_file.read().fillna("").to_dict("records") == second_rows
+        with CSV(second_path, read_only=True) as csv_file:
+            assert csv_file.read().to_rows() == second_rows
 
     def test_overwrite_two_saves_with_different_hhmm_keep_two_files(self, paths):
         """``HHMM`` が違う 2 行（例: 09:30 と 18:00）を保存すると、 2 ファイル残る。
@@ -3710,14 +3696,14 @@ class TestOverwriteMode:
         with patch("src.service.api.site_for", return_value=fake_salesforce(first_rows)):
             save_module.save_report(
                 entry,
-                pd.DataFrame(first_rows, columns=["名前", "金額"], dtype=object),
+                Table(["名前", "金額"], first_rows),
                 schedule_run_time=dt.time(9, 30),
                 current=fixed_now,
             )
         with patch("src.service.api.site_for", return_value=fake_salesforce(second_rows)):
             save_module.save_report(
                 entry,
-                pd.DataFrame(second_rows, columns=["名前", "金額"], dtype=object),
+                Table(["名前", "金額"], second_rows),
                 schedule_run_time=dt.time(18, 0),
                 current=fixed_now,
             )
@@ -3733,7 +3719,7 @@ class TestOverwriteMode:
         with patch("src.service.api.site_for", return_value=fake_salesforce()):
             save_module.save_report(
                 entry,
-                pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object),
+                Table(["名前", "金額"], ROWS),
                 schedule_run_time=dt.time(9, 0),
                 current=fixed_now,
             )
@@ -3764,7 +3750,7 @@ class TestOverwriteMode:
             with pytest.raises(OSError):
                 save_module.save_report(
                     entry,
-                    pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object),
+                    Table(["名前", "金額"], ROWS),
                     schedule_run_time=run_time,
                     current=fixed_now,
                 )
@@ -3783,7 +3769,7 @@ class TestOverwriteMode:
         with patch("src.service.api.site_for", return_value=fake_salesforce()):
             saved = save_module.save_report(
                 entry,
-                pd.DataFrame(ROWS, columns=["名前", "金額"], dtype=object),
+                Table(["名前", "金額"], ROWS),
                 schedule_run_time=run_time,
                 current=fixed_now,
             )
@@ -4004,8 +3990,8 @@ class TestDryRunDoesNotWriteHistory:
             saved = download_scheduled()
         assert [path.name.split("_")[0] for path in saved] == ["1001"]
         assert paths["history_path"].exists()
-        with CSV(paths["history_path"], dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(paths["history_path"]) as csv_file:
+            rows = csv_file.read()
         assert len(rows) == 1
         assert rows[0]["成否"] == "成功"
 
@@ -4020,8 +4006,8 @@ class TestDryRunDoesNotWriteHistory:
         site = fake_salesforce()
         with patch("src.service.api.site_for", return_value=site):
             download_scheduled()
-        with CSV(paths["history_path"], dtype=str) as csv_file:
-            before = csv_file.read().fillna("")
+        with CSV(paths["history_path"]) as csv_file:
+            before = csv_file.read()
         assert len(before) == 1
 
         # 翌日に dry-run で実行する
@@ -4030,8 +4016,8 @@ class TestDryRunDoesNotWriteHistory:
         with patch("src.service.api.site_for", return_value=site):
             with dry_run():
                 download_scheduled()
-        with CSV(paths["history_path"], dtype=str) as csv_file:
-            after = csv_file.read().fillna("")
+        with CSV(paths["history_path"]) as csv_file:
+            after = csv_file.read()
         assert len(after) == 1
 
 
@@ -4239,8 +4225,8 @@ class TestOverwriteWithoutDesiredTime:
         # 2 回目も同じファイル名（上書きされる）。連番は付かない
         assert [p.name for p in summary_dir.glob("*.csv")] == ["1001_0900.csv"]
         # 中身は 2 回目のもの
-        with CSV(summary_dir / "1001_0900.csv", read_only=True, dtype=str) as csv_file:
-            assert csv_file.read().fillna("").to_dict("records") == second_rows
+        with CSV(summary_dir / "1001_0900.csv", read_only=True) as csv_file:
+            assert csv_file.read().to_rows() == second_rows
 
     def test_missing_both_times_stops_before_fetch(self, tmp_path, monkeypatch):
         """「取得時刻」も「取得開始時刻」も空欄なら、Salesforce へ問い合わせずに
@@ -4263,8 +4249,8 @@ class TestOverwriteWithoutDesiredTime:
         # ファイルも作らない
         assert list(base_path.rglob("*.csv")) == []
         # 履歴には「設定」の失敗が残る
-        with CSV(history_path, dtype=str) as csv_file:
-            rows = csv_file.read().fillna("").to_dict("records")
+        with CSV(history_path) as csv_file:
+            rows = csv_file.read()
         assert len(rows) == 1
         assert rows[0]["成否"] == "失敗"
         assert rows[0]["原因区分"] == "設定"
@@ -4315,9 +4301,7 @@ class TestSaveTableWithoutColumns:
         from dataclasses import replace
 
         entry = replace(load_master(paths["master_path"])["1001"], allow_empty=True)
-        table = pd.DataFrame(
-            [], columns=[], dtype=object
-        )  # 列も行も無い（USE_BULK=False の SOQL が0件の状態）
+        table = Table([], [])  # 列も行も無い（USE_BULK=False の SOQL が0件の状態）
         fixed_now = dt.datetime(2026, 9, 18, 9, 5)  # noqa: DTZ001 — テスト用に意図的に固定した tz-naive な datetime
 
         with caplog.at_level(logging.WARNING, logger="src.service"):

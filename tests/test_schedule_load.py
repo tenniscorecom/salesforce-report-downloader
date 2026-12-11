@@ -7,8 +7,8 @@
 
 from pathlib import Path
 
-import pandas as pd
 import pytest
+from comken.core.table import Table
 from comken.exceptions import (
     ComkenFileNotFoundError,
 )
@@ -59,15 +59,14 @@ def make_master_with_schedule(
     master_table_rows = [dict(zip(master_headers, row, strict=True)) for row in master_rows]
     with Excel(path) as book:
         book.create_sheet("PY_管理表").create_table(
-            "PY_T_管理表", pd.DataFrame(master_table_rows, columns=master_headers, dtype=object)
+            "PY_T_管理表", Table(master_headers, master_table_rows)
         )
         if schedule_rows is not None:
             schedule_table_rows = [
                 dict(zip(SCHEDULE_HEADERS, row, strict=True)) for row in schedule_rows
             ]
             book.create_sheet(SCHEDULE_SHEET_NAME).create_table(
-                "PY_T_スケジュール",
-                pd.DataFrame(schedule_table_rows, columns=SCHEDULE_HEADERS, dtype=object),
+                "PY_T_スケジュール", Table(SCHEDULE_HEADERS, schedule_table_rows)
             )
     return path
 

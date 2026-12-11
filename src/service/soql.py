@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-import pandas as pd
+from comken.core.table.model import Table
 from comken.exceptions import (
     SalesforceError,
     SalesforceReportIDNotFoundError,
@@ -47,8 +47,8 @@ logger = logging.getLogger("src.service")
 INCOMPLETE_SOQL_MARKER = "【未完成】"
 
 
-def fetch_via_soql(entry: ReportEntry) -> pd.DataFrame:
-    """SOQL経由で entry を取得し、``fetch_via_api()`` と同じく DataFrame を返す。
+def fetch_via_soql(entry: ReportEntry) -> Table:
+    """SOQL経由で entry を取得し、``fetch_via_api()`` と同じ Table を返す。
 
     ``entry.key`` と同じ ``KEY`` を持つ ``SoqlReport`` を ``soql_report_for()`` で
     探す。管理表の「SOQL」列が「○」なのに登録が無い場合は
@@ -72,9 +72,9 @@ def fetch_via_soql(entry: ReportEntry) -> pd.DataFrame:
       ``列名の対応.csv``（soql-collector の出力）で SOQL の API 名の列を表示名に
       置き換える。見出しが衝突すると ``SoqlColumnNameConflictError`` で止まる
       （そのレポートだけの失敗になり、CSV は書かれない）。
-    - **加工 transform()**: ``SoqlReport.transform()`` を呼ぶ。受け取る DataFrame
+    - **加工 transform()**: ``SoqlReport.transform()`` を呼ぶ。受け取る ``Table``
       は**列名を置き換えたあとのもの**（見出しは表示名）なので、``transform()`` は
-      表示名の列で書ける。中の例外（``ComkenError`` 系以外も含む）や DataFrame でない
+      表示名の列で書ける。中の例外（``ComkenError`` 系以外も含む）や ``Table`` でない
       戻り値は ``SoqlTransformError``（``DownloaderError`` 系）に包み直す。
       メッセージには **行の値や SOQL 本文を含めない**。
 
@@ -119,7 +119,7 @@ def fetch_via_soql(entry: ReportEntry) -> pd.DataFrame:
         # 列名の置き換え（``COLUMN_NAMES`` / ``列名の対応.csv``）。 ``transform()``
         # が表示名の列で書けるよう、 加工の **前** に行う。
         table = _apply_soql_columns(entry, report_cls, table, soql_text)
-        # 加工（transform()）。 例外／DataFrame 以外の戻り値は ``SoqlTransformError``
+        # 加工（transform()）。 例外／非 Table 戻り値は ``SoqlTransformError``
         # に包み直して、 当該レポートだけの失敗として記録させる（次レポートへ続く）。
         # 元の例外クラス名だけをメッセージに含め、 ``str(exc)`` の全文は載せない
         # （行の値／ SOQL 本文が漏れないため）。
@@ -132,18 +132,18 @@ def fetch_via_soql(entry: ReportEntry) -> pd.DataFrame:
                 report_cls.__name__,
                 type(exc).__name__,
             ) from exc
-        if not isinstance(transformed, pd.DataFrame):
+        if not isinstance(transformed, Table):
             raise SoqlTransformError(
                 entry.key,
                 entry.summary,
                 report_cls.__name__,
                 type(transformed).__name__,
-                reason="transform() の戻り値が DataFrame ではありません",
+                reason="transform() の戻り値が Table ではありません",
             )
         return transformed
 
 
-def _verify_soql_count(entry: ReportEntry, table: pd.DataFrame, salesforce: Any) -> None:
+def _verify_soql_count(entry: ReportEntry, table: Table, salesforce: Any) -> None:
     """SOQL の件数と、レポート API の総件数が合うか検証する。
 
     接続は呼び出し元（``fetch_via_soql()``）から渡された ``salesforce`` を
@@ -363,10 +363,10 @@ def _coerce_dict_value(value: dict) -> int | None:
 def _apply_soql_columns(
     entry: ReportEntry,
     report_cls: type[SoqlReport],
-    table: pd.DataFrame,
+    table: Table,
     soql_text: str,
-) -> pd.DataFrame:
-    """列名の置き換えを適用した DataFrame を返す。
+) -> Table:
+    """列名の置き換えを適用した ``Table`` を返す。
 
     ``SoqlReport.COLUMN_NAMES`` が人が読む列名への対応表を持っている。
     ``soql-collector`` が出力する ``列名の対応.csv`` からも自動で拾う
@@ -380,8 +380,10 @@ def _apply_soql_columns(
     引数は ``fetch_via_soql()`` が既に持っているもの（``report_cls`` /
     ``soql_text``）をそのまま使う（``soql_report_for()`` で引き直さない）。
     """
-    # ``apply_column_names()`` は新しい DataFrame を返し、元の列名は書き変わらない
-    original_columns = [str(column) for column in table.columns]
+    # ``table.columns`` は ``Table`` が所有する ``list`` で、 後続の
+    # ``apply_column_names()`` は新しい Table を返すので元の list は
+    # 書き変わらない。 コピーは不要
+    original_columns = table.columns
     extra = _load_soql_extra_column_names(entry, report_cls, soql_text)
     updated = apply_column_names(report_cls, table, extra=extra)
     _log_column_name_replacements(entry, original_columns, report_cls, extra)

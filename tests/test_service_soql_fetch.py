@@ -34,10 +34,11 @@ from pathlib import Path
 from typing import ClassVar
 from unittest.mock import MagicMock, patch
 
-import pandas as pd
 import pytest
+from comken.core.table import Table
 from comken.exceptions import SalesforceError, SalesforceRequestError
 from comken.toolbox.csv import CSV
+from comken.toolbox.csv.file import Value
 
 from src import paths as paths_module
 from src.exceptions import (
@@ -138,7 +139,7 @@ class TestFetchViaSoql:
     """fetch_via_soql() — SOQL経由で取得し、fetch_via_api() と同じ Table を返す。"""
 
     def test_returns_table_from_bulk_query(self):
-        table = pd.DataFrame([{"Id": "001", "Name": "山田"}], columns=["Id", "Name"], dtype=object)
+        table = Table(["Id", "Name"], [{"Id": "001", "Name": "山田"}])
         client = MagicMock()
         client.__enter__.return_value.bulk_query.return_value = table
         # 件数の比較でレポート API の総件数を取りに行く。``_StubReport`` の
@@ -171,7 +172,7 @@ class TestFetchViaSoql:
     def test_returns_table_when_count_check_disabled(self):
         """``SoqlReport.CHECK_COUNT=False`` のときはレポート API を叩かず ``bulk_query()`` の
         結果をそのまま返す（``request()`` が呼ばれない）。"""
-        table = pd.DataFrame([{"Id": "001", "Name": "山田"}], columns=["Id", "Name"], dtype=object)
+        table = Table(["Id", "Name"], [{"Id": "001", "Name": "山田"}])
         client = MagicMock()
         client.__enter__.return_value.bulk_query.return_value = table
         site = MagicMock(return_value=client)
@@ -282,9 +283,7 @@ def _registered_for_save(monkeypatch, *classes: type[SoqlReport]) -> None:
     _patched_registry(monkeypatch, *classes)
 
 
-def _fetch_soql_table(
-    monkeypatch, report_cls: type[SoqlReport], table: pd.DataFrame
-) -> pd.DataFrame:
+def _fetch_soql_table(monkeypatch, report_cls: type[SoqlReport], table: Table) -> Table:
     """``fetch_via_soql()`` を偽の Salesforce 経由で呼び、 列名の置き換えまで
     済んだ ``Table`` を返す。
 
@@ -316,22 +315,21 @@ class TestFetchAppliesColumnNames:
     ):
         """SOQL 経由（``use_soql=True``）のとき、 列名の置き換え後の見出しが
         保存 CSV に残る。"""
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [{"Id": "001", "Name": "山田", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
         fetched = _fetch_soql_table(monkeypatch, _ColumnNamesReport, table)
         entry = replace(SOQL_ENTRY, key=_ColumnNamesReport.KEY)
 
         saved = save_report(entry, fetched)
 
-        with CSV(saved, read_only=True, dtype=str) as csv_file:
-            result = csv_file.read().fillna("")
+        with CSV(saved, read_only=True) as csv_file:
+            result = csv_file.read()
         # ``Id`` は COLUMN_NAMES に無いのでそのまま、 ``Name`` → 「名前」、
         # ``Amount`` → 「金額」になる
-        assert list(result.columns) == ["Id", "名前", "金額"]
-        assert result.to_dict("records") == [{"Id": "001", "名前": "山田", "金額": "100"}]
+        assert result.columns == ["Id", "名前", "金額"]
+        assert result.to_rows() == [{"Id": "001", "名前": "山田", "金額": "100"}]
 
     def test_api_route_does_not_apply_column_names(
         self,
@@ -347,19 +345,18 @@ class TestFetchAppliesColumnNames:
         # ``_ColumnNamesReport`` を登録しておく（API 経路では使われない）
         _registered_for_save(monkeypatch, _ColumnNamesReport)
         entry = replace(ENTRY, key=_ColumnNamesReport.KEY)  # use_soql=False のまま
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [{"Id": "001", "Name": "山田", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
 
         saved = save_report(entry, table)
 
-        with CSV(saved, read_only=True, dtype=str) as csv_file:
-            result = csv_file.read().fillna("")
+        with CSV(saved, read_only=True) as csv_file:
+            result = csv_file.read()
         # 見出しは API 名のまま
-        assert list(result.columns) == ["Id", "Name", "Amount"]
-        assert result.to_dict("records") == [{"Id": "001", "Name": "山田", "Amount": "100"}]
+        assert result.columns == ["Id", "Name", "Amount"]
+        assert result.to_rows() == [{"Id": "001", "Name": "山田", "Amount": "100"}]
 
     def test_column_names_conflict_raises_and_does_not_write_file(
         self,
@@ -373,10 +370,9 @@ class TestFetchAppliesColumnNames:
         """
         from src import paths as paths_module_inner
 
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Account.Name"],
             [{"Id": "001", "Name": "x", "Account.Name": "y"}],
-            columns=["Id", "Name", "Account.Name"],
-            dtype=object,
         )
 
         # 期待する本番パスとその一時ファイル（``~`` プレフィックス）が
@@ -415,9 +411,9 @@ def _write_csv(path: Path, rows: list[list[str]]) -> None:
     soql-collector は UTF-8 BOM 付き CRLF の CSV を出力する（``CSV`` クラスの既定）。
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    dict_rows: list[dict[str, str]] = [dict(zip(_HEADER, row, strict=True)) for row in rows]
+    dict_rows: list[dict[str, Value]] = [dict(zip(_HEADER, row, strict=True)) for row in rows]
     with CSV(path, columns=_HEADER) as csv_file:
-        csv_file.replace(pd.DataFrame(dict_rows, columns=_HEADER))
+        csv_file.replace(dict_rows)
 
 
 @pytest.fixture
@@ -450,20 +446,19 @@ class TestFetchAppliesFileColumnNames:
                 ["Opportunity", "Amount", "金額", "", "2026-10-01"],
             ],
         )
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [{"Id": "001", "Name": "山田", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
         fetched = _fetch_soql_table(monkeypatch, _ColumnNamesFromFileOnlyReport, table)
         entry = replace(SOQL_ENTRY, key=_ColumnNamesFromFileOnlyReport.KEY)
 
         saved = save_report(entry, fetched)
 
-        with CSV(saved, read_only=True, dtype=str) as csv_file:
-            result = csv_file.read().fillna("")
-        assert list(result.columns) == ["Id", "名前", "金額"]
-        assert result.to_dict("records") == [{"Id": "001", "名前": "山田", "金額": "100"}]
+        with CSV(saved, read_only=True) as csv_file:
+            result = csv_file.read()
+        assert result.columns == ["Id", "名前", "金額"]
+        assert result.to_rows() == [{"Id": "001", "名前": "山田", "金額": "100"}]
 
     def test_save_does_not_apply_other_main_object_rows(
         self,
@@ -483,20 +478,19 @@ class TestFetchAppliesFileColumnNames:
                 ["Opportunity", "Amount", "金額", "", "2026-10-01"],
             ],
         )
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [{"Id": "001", "Name": "山田", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
         fetched = _fetch_soql_table(monkeypatch, _ColumnNamesFromFileOnlyReport, table)
         entry = replace(SOQL_ENTRY, key=_ColumnNamesFromFileOnlyReport.KEY)
 
         saved = save_report(entry, fetched)
 
-        with CSV(saved, read_only=True, dtype=str) as csv_file:
-            result = csv_file.read().fillna("")
+        with CSV(saved, read_only=True) as csv_file:
+            result = csv_file.read()
         # ``Opportunity`` の行だけ反映され、 ``Account`` 行は見出しに入らない
-        assert list(result.columns) == ["Id", "名前", "金額"]
+        assert result.columns == ["Id", "名前", "金額"]
         assert "混入してはいけない名前" not in result.columns
         assert "混入してはいけない金額" not in result.columns
 
@@ -516,21 +510,20 @@ class TestFetchAppliesFileColumnNames:
                 ["Opportunity", "Amount", "金額", "", "2026-10-01"],
             ],
         )
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [{"Id": "001", "Name": "山田", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
         fetched = _fetch_soql_table(monkeypatch, _ColumnNamesManualReport, table)
         entry = replace(SOQL_ENTRY, key=_ColumnNamesManualReport.KEY)
 
         saved = save_report(entry, fetched)
 
-        with CSV(saved, read_only=True, dtype=str) as csv_file:
-            result = csv_file.read().fillna("")
+        with CSV(saved, read_only=True) as csv_file:
+            result = csv_file.read()
         # Name は手書き（=「名前（手書き）」）が勝ち、 Amount はファイル由来（=「金額」）
-        assert list(result.columns) == ["Id", "名前（手書き）", "金額"]
-        assert result.to_dict("records") == [
+        assert result.columns == ["Id", "名前（手書き）", "金額"]
+        assert result.to_rows() == [
             {"Id": "001", "名前（手書き）": "山田", "金額": "100"},
         ]
 
@@ -545,10 +538,9 @@ class TestFetchAppliesFileColumnNames:
         取得は失敗させない。"""
         # ``column_csv_path`` は指すがファイルは作らない（fixture の効果）
         assert not column_csv_path.exists()
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [{"Id": "001", "Name": "山田", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
 
         with caplog.at_level(logging.WARNING, logger="src.soql_reports.column_names"):
@@ -556,10 +548,10 @@ class TestFetchAppliesFileColumnNames:
             entry = replace(SOQL_ENTRY, key=_ColumnNamesFromFileOnlyReport.KEY)
             saved = save_report(entry, fetched)
 
-        with CSV(saved, read_only=True, dtype=str) as csv_file:
-            result = csv_file.read().fillna("")
+        with CSV(saved, read_only=True) as csv_file:
+            result = csv_file.read()
         # API 名のまま
-        assert list(result.columns) == ["Id", "Name", "Amount"]
+        assert result.columns == ["Id", "Name", "Amount"]
         # WARNING は出ている
         assert "列名の対応ファイルがありません" in caplog.text
 
@@ -578,10 +570,9 @@ class TestFetchAppliesFileColumnNames:
                 ["Account", "Name", "混入してはいけない名前", "", "2026-10-01"],
             ],
         )
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [{"Id": "001", "Name": "山田", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
 
         with caplog.at_level(logging.WARNING, logger="src.soql_reports.column_names"):
@@ -589,10 +580,10 @@ class TestFetchAppliesFileColumnNames:
             entry = replace(SOQL_ENTRY, key=_ColumnNamesFromFileOnlyReport.KEY)
             saved = save_report(entry, fetched)
 
-        with CSV(saved, read_only=True, dtype=str) as csv_file:
-            result = csv_file.read().fillna("")
+        with CSV(saved, read_only=True) as csv_file:
+            result = csv_file.read()
         # Opportunity の主オブジェクトには該当行が無いので API 名のまま
-        assert list(result.columns) == ["Id", "Name", "Amount"]
+        assert result.columns == ["Id", "Name", "Amount"]
         # WARNING に主オブジェクト名が出ている（``列名の対応に主オブジェクト=Opportunity``）
         assert "列名の対応に主オブジェクト=" in caplog.text
         assert "Opportunity" in caplog.text
@@ -612,22 +603,19 @@ class TestFetchAppliesFileColumnNames:
             columns=["管理番号", "概要", "SOQL列名", "表示名", "備考"],
         ) as csv_file:
             csv_file.replace(
-                pd.DataFrame(
-                    [
-                        {
-                            "管理番号": _ColumnNamesFromFileOnlyReport.KEY,
-                            "概要": "案件一覧",
-                            "SOQL列名": "Name",
-                            "表示名": "名前",
-                            "備考": "",
-                        },
-                    ]
-                ),
+                [
+                    {
+                        "管理番号": _ColumnNamesFromFileOnlyReport.KEY,
+                        "概要": "案件一覧",
+                        "SOQL列名": "Name",
+                        "表示名": "名前",
+                        "備考": "",
+                    },
+                ],
             )
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [{"Id": "001", "Name": "山田", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
 
         # 期待する本番パスとその一時ファイルが保存後に残らないことを確認する
@@ -663,18 +651,17 @@ class TestFetchAppliesFileColumnNames:
         )
         entry = replace(ENTRY, key=_ColumnNamesFromFileOnlyReport.KEY)
         # ``use_soql=False`` のまま
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [{"Id": "001", "Name": "山田", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
 
         saved = save_report(entry, table)
 
-        with CSV(saved, read_only=True, dtype=str) as csv_file:
-            result = csv_file.read().fillna("")
+        with CSV(saved, read_only=True) as csv_file:
+            result = csv_file.read()
         # API 名のまま（COLUMN_NAMES もファイルも適用されない）
-        assert list(result.columns) == ["Id", "Name", "Amount"]
+        assert result.columns == ["Id", "Name", "Amount"]
 
     def test_save_log_message_includes_breakdown(
         self,
@@ -692,10 +679,9 @@ class TestFetchAppliesFileColumnNames:
                 ["Opportunity", "Amount", "金額", "", "2026-10-01"],
             ],
         )
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [{"Id": "001", "Name": "山田", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
 
         with caplog.at_level(logging.INFO, logger="src.service"):
@@ -740,17 +726,20 @@ class TestFetchNoFromInSoql:
                 ["Account", "Name", "ファイル表示名", "", "2026-10-01"],
             ],
         )
-        table = pd.DataFrame([{"Id": "001", "Name": "山田"}], columns=["Id", "Name"], dtype=object)
+        table = Table(
+            ["Id", "Name"],
+            [{"Id": "001", "Name": "山田"}],
+        )
 
         with caplog.at_level(logging.WARNING, logger="src.service"):
             fetched = _fetch_soql_table(monkeypatch, _NoFromReport, table)
             entry = replace(SOQL_ENTRY, key=_NoFromReport.KEY)
             saved = save_report(entry, fetched)
 
-        with CSV(saved, read_only=True, dtype=str) as csv_file:
-            result = csv_file.read().fillna("")
+        with CSV(saved, read_only=True) as csv_file:
+            result = csv_file.read()
         # 手書きの COLUMN_NAMES は適用される（extra が空でも COLUMN_NAMES は使われる）
-        assert list(result.columns) == ["Id", "名前"]
+        assert result.columns == ["Id", "名前"]
         # WARNING に ``SOQL から主オブジェクトを取り出せませんでした`` が出ている
         assert "SOQL から主オブジェクトを取り出せませんでした" in caplog.text
 
@@ -776,7 +765,10 @@ class TestFetchNoFromInSoql:
                 # 本文に目印を入れて、 WARNING 以上に漏れないことを確認する
                 return f"SELECT Id, Name, {marker}"
 
-        table = pd.DataFrame([{"Id": "001", "Name": "山田"}], columns=["Id", "Name"], dtype=object)
+        table = Table(
+            ["Id", "Name"],
+            [{"Id": "001", "Name": "山田"}],
+        )
 
         # DEBUG まで拾わないと SOQL 本文の DEBUG 記録を確認できない
         with caplog.at_level(logging.DEBUG, logger="src.service"):
@@ -825,7 +817,7 @@ def _make_soql_entry(url: str | None = None) -> ReportEntry:
     )
 
 
-def _build_fake_client(soql_table: pd.DataFrame, *, request_return: object) -> MagicMock:
+def _build_fake_client(soql_table: Table, *, request_return: object) -> MagicMock:
     """``bulk_query()`` が ``soql_table`` を返し、 ``request()`` が ``request_return``
     （``(payload, headers)`` あるいは ``SalesforceRequestError`` を投げるよう
     ``side_effect`` に設定する ``MagicMock``）を返す偽クライアントを作る。"""
@@ -862,7 +854,7 @@ class TestVerifySoqlCount:
 
     def test_match_returns_silently_and_logs(self, caplog):
         """件数が一致すれば INFO ログを 1 行出してそのまま戻る（保存は止めない）。"""
-        soql_table = pd.DataFrame([{"Id": str(i)} for i in range(3)], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": str(i)} for i in range(3)])
         client = _build_fake_client(soql_table, request_return=_payload_with_row_count(3))
 
         with caplog.at_level(logging.INFO, logger="src.service"):
@@ -891,7 +883,10 @@ class TestVerifySoqlCount:
             # 既存の ``_StubReport`` との置き換え整合のため一応差し替える
             pass
 
-        soql_table = pd.DataFrame([{"Id": row_value_marker}], columns=["Id"], dtype=object)
+        soql_table = Table(
+            ["Id"],
+            [{"Id": row_value_marker}],
+        )
         client = _build_fake_client(soql_table, request_return=_payload_with_row_count(2))
         entry = _make_soql_entry()
 
@@ -925,7 +920,7 @@ class TestVerifySoqlCount:
 
     def test_zero_zero_matches(self, caplog):
         """0 件同士は一致扱い。例外は出さず INFO ログが 1 行出る。"""
-        soql_table = pd.DataFrame([], columns=[], dtype=object)
+        soql_table = Table([], [])
         client = _build_fake_client(soql_table, request_return=_payload_with_row_count(0))
 
         with caplog.at_level(logging.INFO, logger="src.service"):
@@ -937,7 +932,7 @@ class TestVerifySoqlCount:
     def test_row_count_missing_logs_warning_and_returns(self, caplog):
         """``RowCount`` が ``aggregates`` に無いときは WARNING を出してそのまま戻る
         （保存は止めない）。"""
-        soql_table = pd.DataFrame([{"Id": "1"}], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": "1"}])
         # ``aggregates`` が空 → ``RowCount`` が見つからない
         client = _build_fake_client(
             soql_table,
@@ -953,7 +948,7 @@ class TestVerifySoqlCount:
     def test_url_with_no_report_id_skips_comparison_with_warning(self, caplog):
         """URL がレポートの URL でない（``report_id_from_url`` で例外）ときは
         WARNING を出して比べる対象が無いことを示し、例外は出さない。"""
-        soql_table = pd.DataFrame([{"Id": "1"}], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": "1"}])
         client = _build_fake_client(soql_table, request_return=({}, {}))
         # レポート ID が取れない URL
         bad_url_entry = _make_soql_entry(url="https://example.my.salesforce.com/")
@@ -968,7 +963,7 @@ class TestVerifySoqlCount:
     def test_http_500_logs_warning_and_returns(self, caplog):
         """レポート総件数の取得が 500 などの永続的な HTTP エラーで失敗したとき
         は WARNING を出して保存は続ける。"""
-        soql_table = pd.DataFrame([{"Id": "1"}], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": "1"}])
         exc = SalesforceRequestError("GET", "/x", 500, "boom")
         client = _build_fake_client(soql_table, request_return=exc)
 
@@ -980,7 +975,7 @@ class TestVerifySoqlCount:
     def test_http_401_propagates(self):
         """401 は既存の取得失敗と同じ扱い（``SalesforceRequestError`` をそのまま
         上位へ送出）。WARNING で握りつぶさない。"""
-        soql_table = pd.DataFrame([{"Id": "1"}], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": "1"}])
         exc = SalesforceRequestError("GET", "/x", 401, "unauthorized")
         client = _build_fake_client(soql_table, request_return=exc)
 
@@ -991,7 +986,7 @@ class TestVerifySoqlCount:
 
     def test_http_403_propagates(self):
         """403 も既存の取得失敗と同じ扱い（``SalesforceRequestError`` をそのまま）。"""
-        soql_table = pd.DataFrame([{"Id": "1"}], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": "1"}])
         exc = SalesforceRequestError("GET", "/x", 403, "forbidden")
         client = _build_fake_client(soql_table, request_return=exc)
 
@@ -1003,7 +998,7 @@ class TestVerifySoqlCount:
     def test_row_count_value_as_int(self):
         """``factMap["T!T"]["aggregates"][RowCount]`` が ``int`` のときに
         その値が取れる。"""
-        soql_table = pd.DataFrame([{"Id": str(i)} for i in range(7)], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": str(i)} for i in range(7)])
         client = _build_fake_client(soql_table, request_return=_payload_with_row_count(7))
 
         _verify_soql_count(_make_soql_entry(), soql_table, client.__enter__.return_value)
@@ -1011,7 +1006,7 @@ class TestVerifySoqlCount:
     def test_row_count_value_as_dict(self):
         """``factMap["T!T"]["aggregates"][RowCount]`` が ``{"value": n}`` の
         ``dict`` のときも ``value`` を採って件数が取れる。"""
-        soql_table = pd.DataFrame([{"Id": str(i)} for i in range(5)], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": str(i)} for i in range(5)])
         client = _build_fake_client(
             soql_table,
             request_return=_payload_with_row_count({"label": "5", "value": 5}),
@@ -1022,7 +1017,7 @@ class TestVerifySoqlCount:
     def test_row_count_value_as_bool_is_ignored(self, caplog):
         """``bool`` は ``int`` の subclass なので ``isinstance(value, int)`` で
         拾ってしまう事故を防ぐ。除外される（= ``None`` 扱い → WARNING）。"""
-        soql_table = pd.DataFrame([{"Id": "1"}], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": "1"}])
         client = _build_fake_client(soql_table, request_return=_payload_with_row_count(True))
 
         with caplog.at_level(logging.WARNING, logger="src.service"):
@@ -1036,7 +1031,7 @@ class TestVerifySoqlCount:
         保存は続ける。 ``_fetch_report_total_count()`` 内で ``SalesforceRequestError``
         より広い ``SalesforceError`` を補足する形になっていることを検証する。
         """
-        soql_table = pd.DataFrame([{"Id": "1"}], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": "1"}])
         # ``SalesforceError`` を直接投げる（``SalesforceRequestError`` の
         # subclass ではない形 ── 401/403 扱いではない）
         exc = SalesforceError("connection lost")
@@ -1068,7 +1063,7 @@ class TestFetchViaSoqlCountCheckDisabled:
             def soql(self) -> str:
                 return "SELECT Id FROM Account"
 
-        soql_table = pd.DataFrame([{"Id": "1"}], columns=["Id"], dtype=object)
+        soql_table = Table(["Id"], [{"Id": "1"}])
         client = _build_fake_client(soql_table, request_return=({}, {}))
         site = MagicMock(return_value=client)
 
@@ -1143,7 +1138,7 @@ class TestCountCheckSanityCheck:
         try:
             # 不一致ケース（SOQL=1 件 / レポート=99 件）で、
             # 壊した実装では何も起きないはず → pytest.raises が失敗する
-            soql_table = pd.DataFrame([{"Id": "1"}], columns=["Id"], dtype=object)
+            soql_table = Table(["Id"], [{"Id": "1"}])
             client = _build_fake_client(soql_table, request_return=_payload_with_row_count(99))
             # 壊した実装を直接呼ぶ（``_verify_soql_count`` というローカル名は
             # 束縛済みのため、 モジュールの属性経由で参照する）。新シグネチャは
@@ -1168,16 +1163,15 @@ class TestCountCheckSanityCheck:
 # ─────────────────────────────────────────────────────────────────────
 
 
-def _soql_table_with_rows() -> pd.DataFrame:
+def _soql_table_with_rows() -> Table:
     """テスト用に ``bulk_query()`` が返す既定の Table。"""
-    return pd.DataFrame(
+    return Table(
+        ["Id", "StageName", "Amount"],
         [
             {"Id": "001", "StageName": "Closed Won", "Amount": "100"},
             {"Id": "002", "StageName": "Closed Lost", "Amount": "200"},
             {"Id": "003", "StageName": "Closed Won", "Amount": "50"},
         ],
-        columns=["Id", "StageName", "Amount"],
-        dtype=object,
     )
 
 
@@ -1186,7 +1180,7 @@ def _patch_soql_registry(monkeypatch, *classes: type[SoqlReport]) -> None:
     monkeypatch.setattr(_registry, "registered_reports", lambda: classes)
 
 
-def _patched_soql_client(table: pd.DataFrame) -> MagicMock:
+def _patched_soql_client(table: Table) -> MagicMock:
     """``bulk_query()`` が ``table`` を返す偽クライアントを作る。
     件数比較の ``request()`` は ``RowCount`` が無い形にして WARNING で握りつぶす。"""
     client = MagicMock()
@@ -1231,8 +1225,8 @@ class TestFetchViaSoqlTransform:
             def soql(self) -> str:
                 return "SELECT Id, StageName, Amount FROM Opportunity"
 
-            def transform(self, table: pd.DataFrame) -> pd.DataFrame:
-                return table[table["StageName"] == "Closed Won"]
+            def transform(self, table: Table) -> Table:
+                return table.filter(lambda row: row["StageName"] == "Closed Won")
 
         table = _soql_table_with_rows()
         _patch_soql_registry(monkeypatch, _FilterReport)
@@ -1240,8 +1234,8 @@ class TestFetchViaSoqlTransform:
             result = fetch_via_soql(SOQL_ENTRY)
 
         # 行が絞られ、 値もそのまま
-        assert list(result.columns) == ["Id", "StageName", "Amount"]
-        assert result.to_dict("records") == [
+        assert result.columns == ["Id", "StageName", "Amount"]
+        assert result.to_rows() == [
             {"Id": "001", "StageName": "Closed Won", "Amount": "100"},
             {"Id": "003", "StageName": "Closed Won", "Amount": "50"},
         ]
@@ -1260,9 +1254,9 @@ class TestFetchViaSoqlTransform:
             def soql(self) -> str:
                 return "SELECT Id, StageName, Amount FROM Opportunity"
 
-            def transform(self, table: pd.DataFrame) -> pd.DataFrame:
+            def transform(self, table: Table) -> Table:
                 # 加工後は 2 行になる
-                return table[table["StageName"] == "Closed Won"]
+                return table.filter(lambda row: row["StageName"] == "Closed Won")
 
         table = _soql_table_with_rows()
         client = MagicMock()
@@ -1299,19 +1293,18 @@ class TestFetchViaSoqlTransform:
             def soql(self) -> str:
                 return "SELECT Id, StageName, Amount FROM Opportunity"
 
-            def transform(self, table: pd.DataFrame) -> pd.DataFrame:
+            def transform(self, table: Table) -> Table:
                 # 行の値を ``str(exc)`` に含めて例外を投げる。 ``SoqlTransformError``
                 # 側で ``str(exc)`` を載せない作りなので、 メッセージにもログにも
                 # このマーカーは漏れない
-                for row in table.to_dict("records"):
+                for row in table:
                     if row["StageName"] == marker:
                         raise ValueError(f"bad row: {row}")
                 return table
 
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "StageName", "Amount"],
             [{"Id": "001", "StageName": marker, "Amount": "100"}],
-            columns=["Id", "StageName", "Amount"],
-            dtype=object,
         )
         _patch_soql_registry(monkeypatch, _RaisingReport)
         with patch("src.service.soql.site_for", return_value=_patched_soql_client(table)):
@@ -1340,7 +1333,7 @@ class TestFetchViaSoqlTransform:
             def soql(self) -> str:
                 return "SELECT Id, StageName, Amount FROM Opportunity"
 
-            def transform(self, table: pd.DataFrame) -> pd.DataFrame:
+            def transform(self, table: Table) -> Table:
                 raise ValueError(f"bad row: {marker}")
 
         table = _soql_table_with_rows()
@@ -1366,7 +1359,7 @@ class TestFetchViaSoqlTransform:
             def soql(self) -> str:
                 return "SELECT Id, StageName, Amount FROM Opportunity"
 
-            def transform(self, table: pd.DataFrame) -> pd.DataFrame:  # type: ignore[override]
+            def transform(self, table: Table) -> Table:  # type: ignore[override]
                 return None  # type: ignore[return-value]
 
         table = _soql_table_with_rows()
@@ -1378,7 +1371,7 @@ class TestFetchViaSoqlTransform:
         message = str(caught.value)
         assert "NoneType" in message
         assert "9001" in message
-        assert "戻り値が DataFrame ではありません" in message
+        assert "戻り値が Table ではありません" in message
 
     def test_transform_returning_non_table_raises(self, monkeypatch):
         """``transform()`` が ``Table`` 以外（辞書など）を返しても ``SoqlTransformError``。"""
@@ -1389,7 +1382,7 @@ class TestFetchViaSoqlTransform:
             def soql(self) -> str:
                 return "SELECT Id, StageName, Amount FROM Opportunity"
 
-            def transform(self, table: pd.DataFrame) -> pd.DataFrame:  # type: ignore[override]
+            def transform(self, table: Table) -> Table:  # type: ignore[override]
                 return {"not": "a table"}  # type: ignore[return-value]
 
         table = _soql_table_with_rows()
@@ -1399,7 +1392,7 @@ class TestFetchViaSoqlTransform:
                 fetch_via_soql(SOQL_ENTRY)
 
         assert "dict" in str(caught.value)
-        assert "戻り値が DataFrame ではありません" in str(caught.value)
+        assert "戻り値が Table ではありません" in str(caught.value)
 
     def test_transform_does_not_run_when_count_mismatch_raises(self, monkeypatch):
         """件数の比較で ``SoqlCountMismatchError`` が起きると ``transform()`` は
@@ -1412,7 +1405,7 @@ class TestFetchViaSoqlTransform:
             def soql(self) -> str:
                 return "SELECT Id, StageName, Amount FROM Opportunity"
 
-            def transform(self, table: pd.DataFrame) -> pd.DataFrame:
+            def transform(self, table: Table) -> Table:
                 transform_called.append(True)
                 return table
 
@@ -1451,9 +1444,9 @@ class TestFetchViaSoqlTransform:
             def soql(self) -> str:
                 return "SELECT Id, StageName, Amount FROM Opportunity"
 
-            def transform(self, table: pd.DataFrame) -> pd.DataFrame:
+            def transform(self, table: Table) -> Table:
                 # 0 行にする
-                return table.iloc[0:0]
+                return table.filter(lambda row: False)
 
         table = _soql_table_with_rows()
         _patch_soql_registry(monkeypatch, _EmptyTransformReport)
@@ -1490,28 +1483,27 @@ class TestFetchViaSoqlTransform:
             def soql(self) -> str:
                 return "SELECT Id, Name, Amount FROM Opportunity"
 
-            def transform(self, table: pd.DataFrame) -> pd.DataFrame:
+            def transform(self, table: Table) -> Table:
                 # 受け取る列は表示名（``Name`` → ``名称``）
-                return table[table["名称"] == "山田"]
+                return table.filter(lambda row: row["名称"] == "山田")
 
-        table = pd.DataFrame(
+        table = Table(
+            ["Id", "Name", "Amount"],
             [
                 {"Id": "001", "Name": "山田", "Amount": "100"},
                 {"Id": "002", "Name": "鈴木", "Amount": "200"},
             ],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
         )
         fetched = _fetch_soql_table(monkeypatch, _DisplayNameReport, table)
         entry = replace(SOQL_ENTRY, key=_DisplayNameReport.KEY)
 
         saved = save_report(entry, fetched)
 
-        with CSV(saved, read_only=True, dtype=str) as csv_file:
-            result = csv_file.read().fillna("")
+        with CSV(saved, read_only=True) as csv_file:
+            result = csv_file.read()
         # 絞った 1 行だけが残り、 見出しは表示名（``名称``）
-        assert list(result.columns) == ["Id", "名称", "Amount"]
-        assert result.to_dict("records") == [{"Id": "001", "名称": "山田", "Amount": "100"}]
+        assert result.columns == ["Id", "名称", "Amount"]
+        assert result.to_rows() == [{"Id": "001", "名称": "山田", "Amount": "100"}]
 
     def test_transform_failure_row_uses_program_cause(self):
         """``SoqlTransformError`` は取得は成功している（保存は未到達）ので、
@@ -1709,8 +1701,8 @@ class TestTransformSanityCheck:
                 def soql(self) -> str:
                     return "SELECT Id, StageName, Amount FROM Opportunity"
 
-                def transform(self, table: pd.DataFrame) -> pd.DataFrame:
-                    return table[table["StageName"] == "Closed Won"]
+                def transform(self, table: Table) -> Table:
+                    return table.filter(lambda row: row["StageName"] == "Closed Won")
 
             table = _soql_table_with_rows()
             with patch(
@@ -1734,7 +1726,7 @@ class TestTransformSanityCheck:
 # ─────────────────────────────────────────────────────────────────────
 
 
-def _patched_soql_client_with_query(table: pd.DataFrame) -> MagicMock:
+def _patched_soql_client_with_query(table: Table) -> MagicMock:
     """``query()`` も ``bulk_query()`` も ``table`` を返す偽クライアントを作る。
 
     どちらが実際に呼ばれたか（``USE_BULK`` の切り替え）を確かめるため、

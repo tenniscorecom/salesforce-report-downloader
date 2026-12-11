@@ -16,7 +16,7 @@ URL・保存先・0件可否は管理表の ``ReportEntry`` 側が決める。�
 
 from typing import ClassVar
 
-import pandas as pd
+from comken.core.table.model import Table
 
 from src.reports.base import SoqlReport
 
@@ -24,8 +24,8 @@ from src.reports.base import SoqlReport
 class OpportunityStageSummary(SoqlReport):
     """商談を ``StageName`` ごとに件数と金額合計にまとめるサマリー。
 
-    SOQL 側で ``StageName`` ごとに GROUP BY する代わりに、 pandas の
-    ``groupby`` で同じ結果を作る例。
+    SOQL 側で ``StageName`` ごとに group_by する代わりに、 Python の
+    ``Table.filter()`` / ``group_by()`` で同じ結果を作る例。
     """
 
     KEY = "9002"  # 社内で決める管理番号（Salesforce のレポートIDではない）
@@ -50,15 +50,22 @@ class OpportunityStageSummary(SoqlReport):
                 CloseDate >= 2024-01-01
         """
 
-    def transform(self, table: pd.DataFrame) -> pd.DataFrame:
+    def transform(self, table: Table) -> Table:
         """``ステージ`` ごとに件数と ``金額`` の合計を集計する。
 
-        受け取る ``table`` の列名は表示名（``COLUMN_NAMES`` で置き換えたもの）
-        なので、 列の指定は表示名で行う。 Bulk API で取った値は全部文字列なので、
-        金額は数値にしてから足す（空の金額は 0 として数える）。
+        ``Table`` の標準 API（``group_by``）だけで書く。 受け取る ``table`` の
+        列名は表示名（``COLUMN_NAMES`` で置き換えたもの）なので、 列の指定は
+        表示名で行う。
         """
-        amounts = table.assign(金額=pd.to_numeric(table["金額"]).fillna(0))
-        return amounts.groupby("ステージ", as_index=False).agg(
-            件数=("金額", "size"),
-            金額合計=("金額", "sum"),
-        )
+        groups = table.group_by("ステージ")
+        rows: list[dict[str, object]] = []
+        for stage_name, sub_table in groups.items():
+            total = sum(int(row["金額"]) for row in sub_table)
+            rows.append(
+                {
+                    "ステージ": stage_name,
+                    "件数": len(sub_table),
+                    "金額合計": str(total),
+                },
+            )
+        return Table(["ステージ", "件数", "金額合計"], rows)

@@ -7,7 +7,7 @@
 
 from pathlib import Path
 
-import pandas as pd
+from comken.core.table import Table
 from comken.toolbox.excel import Excel
 
 from src.cli import main as sfdl_main
@@ -59,28 +59,25 @@ def make_workbook(
         if master_rows is not None:
             book.create_sheet("PY_管理表").create_table(
                 "PY_T_管理表",
-                pd.DataFrame(
+                Table(
+                    MASTER_HEADERS,
                     [dict(zip(MASTER_HEADERS, row, strict=True)) for row in master_rows],
-                    columns=MASTER_HEADERS,
-                    dtype=object,
                 ),
             )
         if schedule_rows is not None:
             book.create_sheet("PY_スケジュール").create_table(
                 "PY_T_スケジュール",
-                pd.DataFrame(
+                Table(
+                    SCHEDULE_HEADERS,
                     [dict(zip(SCHEDULE_HEADERS, row, strict=True)) for row in schedule_rows],
-                    columns=SCHEDULE_HEADERS,
-                    dtype=object,
                 ),
             )
         if settings_rows is not None:
             book.create_sheet("PY_設定").create_table(
                 "PY_T_設定",
-                pd.DataFrame(
+                Table(
+                    GROUP_SETTINGS_HEADERS,
                     [dict(zip(GROUP_SETTINGS_HEADERS, row, strict=True)) for row in settings_rows],
-                    columns=GROUP_SETTINGS_HEADERS,
-                    dtype=object,
                 ),
             )
     return path

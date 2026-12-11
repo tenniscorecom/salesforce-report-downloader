@@ -4,7 +4,7 @@
 Salesforce レポート集約取得のパッケージを置く。**ここに書いているのは
 このリポジトリに置かれている実装と利用方法**（`src.cli check` /
 `src.service.download_scheduled()` / `src.soql_reports` /
-`src.paths.output_path()`）。comken 側は引き続き `CSV` / `Excel` /
+`src.paths.output_path()`）。comken 側は引き続き `Table` / `CSV` / `Excel` /
 `site_for` / `SalesforceBase` / `ComkenError` / `core.discovery` など、
 Salesforce レポート取得以外の共通基盤を置いている。
 
@@ -186,7 +186,7 @@ flowchart TD
 - 起動・ログイン・MFA 承認・ブラウザの使い回しは `salesforce-report-browser` 側の責任。
 - 本体は `download_scheduled(fetch_browser=...)` の引数で「1 件取りに行く関数」を
   受け取るだけ。渡された関数は `fetch_browser(entry)` の形で 1 件だけ呼び出され、
-  返ってきた表（DataFrame）を **本体側の `save_report()` で保存**し、**本体側の履歴に**
+  返ってきた `Table` を **本体側の `save_report()` で保存**し、**本体側の履歴に**
   「取得経路 = `ブラウザ`」で記録する。
 - **`fetch_browser` を渡した実行は、対象選定で選ばれた行を全部ブラウザで取る**
   （経路が SOQL でも「2000件超」でも通常でも、1 件ずつ `fetch_browser(entry)` を
@@ -228,16 +228,15 @@ from comken.services.salesforce_downloader import read_report, report_path
 
 CUSTOMER_LIST = "1001"  # 管理表の「ID」。意味の分かる名前を付ける
 
-table = read_report(CUSTOMER_LIST)  # 最新の取得が成功していれば、そのファイルを DataFrame で返す
+table = read_report(CUSTOMER_LIST)  # 最新の取得が成功していれば、そのファイルを Table で返す
 path = report_path(CUSTOMER_LIST)  # ファイルのパスだけ欲しいとき。取れていなければ None
 ```
 
 **プロジェクトのコードに Salesforce の URL もレポート ID も書かない。** 書くのは管理番号だけ。
 参照先の Salesforce レポートを差し替えても、`CUSTOMER_LIST = "1001"` はそのままでよい。
 
-`read_report()` は pandas の DataFrame を返すので、pandas の書き方がそのまま使える。
-値の型は pandas が推測し、空のセルは欠損値（NaN）になる。先頭のゼロを残したい列（ID など）が
-あるときは、`report_path()` でパスを取り、`CSV(path, read_only=True, dtype={"ID": str})` で読む。**見るのは履歴の「その管理番号の最新の1行」だけ。** 最新の取得が
+`read_report()` は `Table` を返すので、`index()` / `filter()` / `replace()` / `append()` など
+`Table` の API がそのまま使える。**見るのは履歴の「その管理番号の最新の1行」だけ。** 最新の取得が
 失敗していれば、古い成功ファイルへは戻らず、`ReportNotDownloadedError`（`report_path()` は `None`）になる。
 同じ管理番号を複数のスケジュール行で取っているときは、`schedule_key="S0900"` のように指定して
 そのスケジュール行の取得だけを見る。
@@ -617,7 +616,7 @@ Excel 上のシート名は `PY_設定`。「管理表」「スケジュール�
 | `0件あり` | 0 行のときの動き | 履歴の `成否` | 履歴の `原因区分` |
 |---|---|---|---|
 | `×`（既定） | `EmptyReportError` を送出。ファイルは作らない | 失敗 | `データなし` |
-| `○` | 見出しだけのファイルを置く。`read_report()` は 0 行の DataFrame を返す | 成功 | （空） |
+| `○` | 見出しだけのファイルを置く。`read_report()` は 0 行の `Table` を返す | 成功 | （空） |
 | `不明` | `×` と同じ（`EmptyReportError` を送出。ファイルは作らない） | 失敗 | `データなし` |
 
 **既定値は `×`**（厳しい側に倒れる）。書き忘れると従来どおり 0 件で失敗する
@@ -628,7 +627,7 @@ Excel 上のシート名は `PY_設定`。「管理表」「スケジュール�
 - 普段は必ずデータがある（無いならレポートか管理表が間違っている）→ `×` のまま
 
 0 行でも、Salesforce のメタデータから得た見出し行は保存する。利用側は `read_report()` が返す
-0 行の DataFrame をそのまま扱えるので、「0 件ならループが 0 回」と自然に書ける。
+0 行の `Table` をそのまま扱えるので、「0 件ならループが 0 回」と自然に書ける。
 
 **ただし SOQL（`USE_BULK=False`）で 0 件のときは見出しが無く、0 バイトのファイルになる。**
 列名を得る手段が無いのでそのまま保存するが、保存時に WARNING を 1 行出す
@@ -1050,7 +1049,7 @@ SOQL の結果は Salesforce の API 名（`Amount`、`Account.Name`）のまま
 `SoqlReport.COLUMN_NAMES` に **API名→表示名** の対応を書く。
 **貼り付け元は soql-collector の対応表**。
 `src/service/soql.py` の `fetch_via_soql()` が取得直後（`transform()` の前）にこの表を
-使って列名を差し替える。Report API 経由・ブラウザ経由では
+`Table.select()` に通して列名を差し替える。Report API 経由・ブラウザ経由では
 適用しない（`save_report()` は列名の置き換えをしない）。
 列の並び順は元のまま、値は変えない。SOQL の結果に無いキーは無視される
 （`SELECT` を後から変えても対応表を貼り直さずに済む）。
@@ -1190,13 +1189,13 @@ Python で加工して代わりにする）に使う。 サブクラスで上書
 
 呼ばれる順番は次のとおり（`fetch_via_soql()` 内）:
 
-1. 取得（`bulk_query()` / `query()`）で **生の表**（DataFrame）を取得
+1. 取得（`bulk_query()` / `query()`）で **生の Table** を取得
 2. 件数の比較（`CHECK_COUNT=True` のとき） — **加工前**の生の結果に対して
    行う（レポートの総件数と比べられるのは加工前の件数のため）
 3. 列名の置き換え（`COLUMN_NAMES` / `列名の対応.csv`）— 見出しを表示名に替える
-4. `transform()` を呼ぶ — **列名を置き換えたあとの** 表を渡す
+4. `transform()` を呼ぶ — **列名を置き換えたあとの** Table を渡す
    （`transform()` は表示名の列で書ける）
-5. 返ってきた表を `save_report()` で保存（列名の置き換えは済んでいる。欠損値は空のセルになる）
+5. 返ってきた Table を `save_report()` で保存（列名の置き換えは済んでいる）
 
 **加工のミスは当該レポートだけの失敗になる。** `transform()` の中で起きた
 例外（`ComkenError` 系以外も含む）は `SoqlTransformError`
@@ -1205,13 +1204,12 @@ Python で加工して代わりにする）に使う。 サブクラスで上書
 他のレポートの取得が止まらない**。加工結果が 0 行のときは既存の
 `ALLOW_EMPTY` 判定がそのまま動く。
 
-戻り値が DataFrame でない（`None` を返した等）ときも `SoqlTransformError` で
+戻り値が `Table` でない（`None` を返した等）ときも `SoqlTransformError` で
 止める。 例外メッセージ・ログには **行の値は出さない**（`str(exc)` の全文を
 載せず、元の例外クラス名だけを伝える。`from exc` で `__cause__` に元の例外が
 繋がるので、合わせて辿れる）。
 
-加工は pandas で書く。Bulk API（既定）で取った値は全部文字列なので、
-数値として扱う列は `pd.to_numeric()` で変えてから計算する。たとえば
+集計は `Table` の標準 API（`filter` / `select` / `group_by`）で書く。たとえば
 ステージごとの件数と金額合計は次のとおり。
 
 ```python
@@ -1232,15 +1230,19 @@ class OpportunityStageSummary(SoqlReport):
 
     def transform(self, table):
         # 受け取る ``table`` の列名は表示名（``COLUMN_NAMES`` で置き換えたもの）
-        amounts = table.assign(金額=pd.to_numeric(table["金額"]).fillna(0))
-        return amounts.groupby("ステージ", as_index=False).agg(
-            件数=("金額", "size"),
-            金額合計=("金額", "sum"),
-        )
+        rows = [
+            {
+                "ステージ": stage_name,
+                "件数": len(sub_table),
+                "金額合計": sum(int(row["金額"]) for row in sub_table),
+            }
+            for stage_name, sub_table in table.group_by("ステージ").items()
+        ]
+        return Table(["ステージ", "件数", "金額合計"], rows)
 ```
 
 動く例は [examples/soql_report_migration](../examples/soql_report_migration)
-の `opportunity_stage_summary.py`（pandas の `groupby` で加工するサンプル）と
+の `opportunity_stage_summary.py`（`Table.group_by()` で加工するサンプル）と
 `large_sales_report.py`（`transform()` を使わない例）。
 
 ### 未完成の SOQL を止める（2026-10 改定）
@@ -1283,7 +1285,7 @@ Downloader 由来のものは
 で置き換え後の見出しが 2 つ以上重なったとき（取得側で起き、 CSV は書かれない）。
 `SoqlTransformError` は
 [`transform()`](#加工-transform2026-10-改定) の中で例外が起きた／戻り値が
-DataFrame でないとき（メッセージに行の値は出さない）。`SoqlIncompleteError` は
+`Table` でないとき（メッセージに行の値は出さない）。`SoqlIncompleteError` は
 [`未完成の SOQL を止める`](#未完成の-soql-を止める2026-10-改定) で 1 行目に
 `【未完成】` の印があるとき。`ColumnNamesCSVFormatError` は
 `列名の対応.csv`（`soql-collector` が出す、**主オブジェクト × SOQL列名 → 表示名** の対応表）

@@ -24,7 +24,7 @@
 
 from typing import ClassVar
 
-import pandas as pd
+from comken.core.table.model import Table
 
 from src.reports.base import SoqlReport
 
@@ -51,7 +51,7 @@ class NewReport(SoqlReport):
         FROM Account``）はジョブ作成時に 400 で失敗する。 集計を使う SOQL なら
         ``USE_BULK=False``（REST の ``query()``）にする。
 
-        取得した表（DataFrame）は **全フィールドが文字列**（真偽値は ``"true"`` /
+        戻り値の ``Table`` は **全フィールドが文字列**（真偽値は ``"true"`` /
         ``"false"``、null は空文字）。参照項目（``Account.Name`` など）は
         ``Account.Name`` の形の列名になり、平坦化されない。
         ``USE_BULK=False`` のときは値が文字列にならず数値・真偽値のままで、
@@ -126,32 +126,33 @@ class NewReport(SoqlReport):
         '''
         raise NotImplementedError("TODO: SOQL文をここに書く")
 
-    # 任意: 取得した表（pandas の DataFrame）を Python で加工して保存する。 既定は何もしない。
+    # 任意: 取得した ``Table`` を Python で加工して保存する。 既定は何もしない。
     # サマリーレポートを Python で組み立てる用途以外は上書きしなくてよい。
     # 列名の置き換え（``COLUMN_NAMES`` / ``列名の対応.csv``）は **この前** に
     # ``fetch_via_soql()`` が適用する。 受け取る ``table`` の列名は **表示名**
     # （対応が無い列は SOQL の API 名のまま）なので、 加工のコードは表示名で書く。
     #
-    # 例 1: 行を絞る
+    # 例 1: Table の ``filter`` で行を絞る
     #
-    #     def transform(self, table: pd.DataFrame) -> pd.DataFrame:
-    #         return table[table["ステージ"] == "成約済み"]
+    #     def transform(self, table: Table) -> Table:
+    #         return table.filter(lambda row: row["ステージ"] == "成約済み")
     #
-    # 例 2: 列を絞る
+    # 例 2: Table の ``select`` で列を絞る
     #
-    #     def transform(self, table: pd.DataFrame) -> pd.DataFrame:
-    #         return table[["Id", "商談名", "金額"]]
+    #     def transform(self, table: Table) -> Table:
+    #         return table.select("Id", "商談名", "金額")
     #
-    # 例 3: ``groupby`` で集計する（Bulk の値は文字列なので数値にしてから足す）
+    # 例 3: Table の ``group_by`` で集計する
     #
-    #     def transform(self, table: pd.DataFrame) -> pd.DataFrame:
-    #         amounts = table.assign(金額=pd.to_numeric(table["金額"]))
-    #         return amounts.groupby("ステージ", as_index=False).agg(
-    #             金額合計=("金額", "sum")
-    #         )
+    #     def transform(self, table: Table) -> Table:
+    #         rows = [
+    #             {"ステージ": name, "金額合計": sum(int(r["金額"]) for r in sub)}
+    #             for name, sub in table.group_by("ステージ").items()
+    #         ]
+    #         return Table(["ステージ", "金額合計"], rows)
     #
     # 加工中の例外は ``SoqlTransformError`` （``DownloaderError`` 系）に包まれ、
     # そのレポートだけの失敗として記録される（次レポートの取得は続く）。
-    def transform(self, table: pd.DataFrame) -> pd.DataFrame:
-        """TODO: 必要なら取得した表を加工して返す（上書きは任意）。"""
+    def transform(self, table: Table) -> Table:
+        """TODO: 必要なら取得した ``Table`` を加工して返す（上書きは任意）。"""
         return table

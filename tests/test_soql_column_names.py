@@ -15,9 +15,10 @@ import logging
 from pathlib import Path
 from typing import ClassVar
 
-import pandas as pd
 import pytest
+from comken.core.table import Table
 from comken.toolbox.csv import CSV
+from comken.toolbox.csv.file import Value
 
 from src import paths as paths_module
 from src.exceptions import ColumnNamesCSVFormatError
@@ -39,9 +40,9 @@ def _write_csv(path: Path, rows: list[list[str]]) -> None:
     ヘッダは ``_HEADER`` の順で固定し、 ``rows`` はデータ行の ``list[list[str]]`` 。
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    dict_rows: list[dict[str, str]] = [dict(zip(_HEADER, row, strict=True)) for row in rows]
+    dict_rows: list[dict[str, Value]] = [dict(zip(_HEADER, row, strict=True)) for row in rows]
     with CSV(path, columns=_HEADER) as csv_file:
-        csv_file.replace(pd.DataFrame(dict_rows, columns=_HEADER))
+        csv_file.replace(dict_rows)
 
 
 class TestExtractMainObject:
@@ -226,9 +227,7 @@ class TestLoadColumnNamesFor:
         path = csv_path
         path.parent.mkdir(parents=True, exist_ok=True)
         with CSV(path, columns=["SOQL列名", "表示名", "備考", "更新日"]) as csv_file:
-            csv_file.replace(
-                pd.DataFrame([{"SOQL列名": "Name", "表示名": "名前", "備考": "", "更新日": ""}])
-            )
+            csv_file.replace([{"SOQL列名": "Name", "表示名": "名前", "備考": "", "更新日": ""}])
 
         with pytest.raises(ColumnNamesCSVFormatError) as caught:
             load_column_names_for("Account")
@@ -253,17 +252,15 @@ class TestLoadColumnNamesFor:
             columns=["管理番号", "概要", "SOQL列名", "表示名", "備考"],
         ) as csv_file:
             csv_file.replace(
-                pd.DataFrame(
-                    [
-                        {
-                            "管理番号": "9001",
-                            "概要": "顧客一覧",
-                            "SOQL列名": "Name",
-                            "表示名": "名前",
-                            "備考": "",
-                        },
-                    ]
-                ),
+                [
+                    {
+                        "管理番号": "9001",
+                        "概要": "顧客一覧",
+                        "SOQL列名": "Name",
+                        "表示名": "名前",
+                        "備考": "",
+                    },
+                ],
             )
 
         with pytest.raises(ColumnNamesCSVFormatError) as caught:
@@ -368,41 +365,37 @@ class TestApplyColumnNamesExtra:
         （手書き）が勝つ。 ``apply_column_names`` のマージ順 ``{**extra,
         **COLUMN_NAMES}`` に依存している。
         """
-        table = pd.DataFrame([{"Id": "1", "Name": "x"}], columns=["Id", "Name"], dtype=object)
+        table = Table(["Id", "Name"], [{"Id": "1", "Name": "x"}])
         result = apply_column_names(_ColumnNamesManualReport, table, extra={"Name": "氏名"})
-        assert list(result.columns) == ["Id", "名前"]  # 手書きが優先
-        assert result.to_dict("records") == [{"Id": "1", "名前": "x"}]
+        assert result.columns == ["Id", "名前"]  # 手書きが優先
+        assert result.to_rows() == [{"Id": "1", "名前": "x"}]
 
     def test_extra_alone_works_when_column_names_empty(self):
         """``extra`` 単独（``COLUMN_NAMES`` が空）でも動く。"""
-        table = pd.DataFrame([{"Id": "1", "Name": "x"}], columns=["Id", "Name"], dtype=object)
+        table = Table(["Id", "Name"], [{"Id": "1", "Name": "x"}])
         result = apply_column_names(_ColumnNamesEmptyReport, table, extra={"Name": "名前"})
-        assert list(result.columns) == ["Id", "名前"]
-        assert result.to_dict("records") == [{"Id": "1", "名前": "x"}]
+        assert result.columns == ["Id", "名前"]
+        assert result.to_rows() == [{"Id": "1", "名前": "x"}]
 
     def test_extra_and_column_names_merge(self):
         """``extra`` と ``COLUMN_NAMES`` に重複しないキーがあれば両方適用。"""
         # ``_ColumnNamesPartialReport`` の ``COLUMN_NAMES`` は ``Name`` のみ、
         # ``extra`` で ``Amount`` を渡す → 両方が反映される
-        table = pd.DataFrame(
-            [{"Id": "1", "Name": "x", "Amount": "100"}],
-            columns=["Id", "Name", "Amount"],
-            dtype=object,
-        )
+        table = Table(["Id", "Name", "Amount"], [{"Id": "1", "Name": "x", "Amount": "100"}])
         result = apply_column_names(
             _ColumnNamesPartialReport,
             table,
             extra={"Amount": "金額"},
         )
-        assert list(result.columns) == ["Id", "名前", "金額"]
-        assert result.to_dict("records") == [{"Id": "1", "名前": "x", "金額": "100"}]
+        assert result.columns == ["Id", "名前", "金額"]
+        assert result.to_rows() == [{"Id": "1", "名前": "x", "金額": "100"}]
 
     def test_extra_none_means_no_extra(self):
         """``extra=None`` は ``{}`` と同じく動く（後方互換）。"""
-        table = pd.DataFrame([{"Id": "1", "Name": "x"}], columns=["Id", "Name"], dtype=object)
+        table = Table(["Id", "Name"], [{"Id": "1", "Name": "x"}])
         # ``_ColumnNamesManualReport`` の ``COLUMN_NAMES = {"Name": "名前"}`` が効く
         result = apply_column_names(_ColumnNamesManualReport, table, extra=None)
-        assert list(result.columns) == ["Id", "名前"]
+        assert result.columns == ["Id", "名前"]
 
 
 @pytest.fixture
