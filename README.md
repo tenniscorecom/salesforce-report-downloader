@@ -278,7 +278,7 @@ comken から import する。
 
 comken と同じ「共有サーバー直接参照（PYTHONPATH）」方式を使います。
 
-- 利用側プロジェクトの `実行.bat` で、**`PYTHON_LIBRARY` だけを `PYTHONPATH` に足す**。
+- comken は PC に配られている `PYTHONPATH` から読む（`実行.bat` には場所を書かない）。
 - 配置時に書き換えるファイル:
   - **`comken/services/salesforce_downloader/paths.py`** の
     `SALESFORCE_DOWNLOADER_FOLDER`（共有フォルダ。履歴 `HISTORY_PATH` も管理表
