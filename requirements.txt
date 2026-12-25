@@ -7,4 +7,3 @@ requests     # comken.salesforce が使う
 pywin32      # comken.credentials（DPAPI）が使う
 # --- 開発用 ---
 ruff
-pytest

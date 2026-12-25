@@ -1031,8 +1031,7 @@ class PreviousWorkdayReport(SoqlReport):
 - 日付型の項目（`CloseDate` など）は `YYYY-MM-DD`、 日時型の項目（`CreatedDate`
   など）は `+09:00` を付けて日本時間で書く。 `Z` を付けると UTC になり
   9 時間ずれる。
-- 基準日は `comken.core.dates.clock.today()` を使う（`date.today()` でなく。
-  テストで日付を固定できる）。
+- 基準日は `comken.core.dates.clock.today()` を使う（`date.today()` は使わない）。
 - `CHECK_COUNT` は Report API のレポートの総件数と比べる。 レポート側に同じ範囲の
   日付条件が無いと件数が合わず失敗するので、 レポートと範囲が違う SOQL にするときは
   `CHECK_COUNT = False` にして理由をコメントに書く（「前営業日」はレポートの相対

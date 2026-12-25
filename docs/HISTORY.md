@@ -200,7 +200,6 @@
   （comken の `docs/CONVENTIONS_PYTHON.md` の命名規則と同じ）。
 - `_save` は `save_report` にした。モジュール名が `save.py` で、openpyxl の `.save()` とも紛らわしく、
   `save` のままだと `save.save` になるため。
-- `tests/test_private_naming.py` が、別ファイルからの `_` 付きの使用を検出する。
 
 ## SOQL 取り方の切り替え（`USE_BULK`）
 
