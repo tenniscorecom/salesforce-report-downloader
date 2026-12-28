@@ -1,6 +1,6 @@
 # 設計の理由
 
-今の設計を選んだ理由だけを書く。動きの説明は [salesforce-downloader.md](salesforce-downloader.md) と
+今の設計を選んだ理由だけを書く。動きの説明は [仕様書](仕様書.md) と
 各ファイルの docstring にある。設計を変えたら、その章を今の理由に書き直す（前の内容は git の履歴で見る）。
 
 ## 保存

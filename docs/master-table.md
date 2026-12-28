@@ -1,4 +1,4 @@
-﻿# Excel の表を設定として使う（master_table）
+# Excel の表を設定として使う（master_table）
 
 「どのレポートを取るか」「どのファイルをコピーするか」のように、**行が増えていく設定**は
 config.ini より Excel の表のほうが扱いやすい（並べ替え・フィルタ・コピーができ、
@@ -38,11 +38,8 @@ for item in Item.load():  # 読む（型変換・検証込み）
     print(item.name, item.source)
 ```
 
-**雛形（Excel）の書き出しは利用側プロジェクトの責務**で、このモジュールには
-雛形生成の API は無い。Salesforce なら `Salesforceレポートダウンローダー` 側の
-`src.template_writer.create_combined_workbook()` などが雛形を作る。`src.report_master`
-は読み込み・検証に集中する。利用側が列定義を読むときは `Item.column_specs()` を使う
-（`(Python の名前, 列の決まり, 型注釈, 既定値)` を宣言順で返す公開 API）。
+雛形（Excel）は `src/template_writer.py` が、この宣言から作る。
+列の決まりを読むときは `Item.column_specs()` を使う（`(Python の名前, 列の決まり, 型注釈, 既定値)` を宣言順で返す）。
 
 **Python の名前は英語、Excel の見出しは日本語**にできます。`column()` の第1引数が
 見出しで、`Salesforce URL` のように**スペースを含む見出し**（識別子にできない名前）も扱えます。
@@ -53,16 +50,8 @@ for item in Item.load():  # 読む（型変換・検証込み）
 | `item.source`（`Path` 型） | 「コピー元」列 |
 | `item.note` | 「備考」列（既定値ありの列は **見出しごと無くても読める**） |
 
-**`SHEET_NAME` には Excel 上の実名（`PY_` 付き）を書く。** 上の例なら
-`SHEET_NAME = "PY_一覧"`。`comken.toolbox.excel.Excel` は**接頭辞を補わない**ので、
-コードに書いた文字列がそのまま Excel 上のシート名になる（`create_table()` /
-`write()` は `PY_` 始まりでないシートへ書こうとすると `ExcelError` で止まる）。
-テーブル名も同様に `PY_T_` 始まりで、**`TABLE_NAME` に実名を書く**（上の例なら
-`TABLE_NAME = "PY_T_Item"`）。
-
-**定数には実名を書く。** 接頭辞を文字列連結で組み立てると、Excel 上の名前が
-grep で見つからなくなるため（`f"PY_{SHEET_NAME}"` のような書き方）、実名を
-そのまま定数に書く。
+**`SHEET_NAME` と `TABLE_NAME` には、Excel 上の実名を書く**（シートは `PY_`、テーブルは `PY_T_` で始める）。
+comken は接頭辞を補わない。`f"PY_{名前}"` のように組み立てると、Excel で見た名前で検索しても見つからなくなる。
 
 ---
 
@@ -78,8 +67,7 @@ grep で見つからなくなるため（`f"PY_{SHEET_NAME}"` のような書き
 
 **型は注釈から決まります**（`int` / `str` / `bool` / `Path`）。`bool` は「有効」「○」「yes」などを
 True として読みます。bool 列に `choices` を指定すると、雛形の初期行（`src/initial_rows.py`）
-で `True` を渡したとき1つ目、`False` を渡したとき2つ目の表記でセルに書き出します
-（**3つ目があっても壊れません**。初期行の値は True/False だけなので、3つ目を使うことはありません）。
+で `True` を渡したとき1つ目、`False` を渡したとき2つ目の表記でセルに書き出します。
 **`enabled` のような「真偽の列」は `choices=("○", "×")` を
 指定して表記を1つに絞ってください**（「有効/無効」と混在させないため）。指定がなければ「有効」「無効」になります。
 
@@ -87,8 +75,7 @@ True として読みます。bool 列に `choices` を指定すると、雛形�
 「不明」は **空欄と同じ扱い**（False）で読みます。**「不明」を書けるのは `choices` に
 「不明」を入れた列だけ**です。`choices` を宣言した列は一覧に無い文字を弾くので、
 「不明」を入れていない列には書けません（書くと `MasterRowValueError` になります）。
-どの列に足すかはプロジェクト側の判断です（レポートダウンローダーでは
-「0件あり」「2000件超」の2列だけを「不明」を許す列にしています）。
+今は「0件あり」「2000件超」の2列だけです。
 
 `str` 型の列は **Excel が数値で返しても `"1001"` のように整数文字列として読める**（`1001.0` 化しない）。
 前ゼロ（`0001`）や記号入り（`CUST-01`）の管理番号もそのまま使える。
@@ -188,6 +175,5 @@ ReportEntry.headers()  # → ["ID", "概要", "Salesforce URL", ...]（宣言順
 
 ## 使っているところ
 
-- [Salesforce レポートの集約取得](salesforce-downloader.md) — `ReportEntry` が
-  管理表（ID / グループ名 / 担当者 / 概要 / 個人情報 / Salesforce URL / 有効 / 0件あり / 2000件超 / SOQL / RPA使用 / 集計形式 / 上書き）を宣言している
-
+`src/sheets/` の `ReportEntry`（管理表）・`ScheduleRule`（スケジュール）・`GroupSetting`（設定）。
+各列に書くことは [使い方](使い方.md#管理表の書き方) にある。

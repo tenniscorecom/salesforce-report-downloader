@@ -5,7 +5,7 @@
 走査対象にならず、登録されない（リネームすると自動で登録される）。
 ``KEY`` が空のまま残すと登録時にエラーになるので、**必ず管理番号を埋めてから**
 使うこと。書き方は ``base.py`` のモジュール docstring、詳しい手順は
-``docs/salesforce-downloader.md``「SOQLレポート（2000件超のレポートを移行する）」を参照。
+``docs/SOQLレポート.md`` を参照。
 
 ``COLUMN_NAMES`` を書かなくても、 ``soql-collector`` の出力先（``OUTPUT_DIR``）が
 ``COLUMN_NAMES_CSV_PATH`` のフォルダにあれば ``列名の対応.csv`` から自動で

@@ -1,8 +1,7 @@
 """examples/soql_report_migration/large_sales_report.py — SoqlReport の実装例。
 
 Report API（2000行上限）の切り捨てに当たった商談明細レポートを、SOQL で取り直す例。
-docs/salesforce-downloader.md「SOQLレポート（2000件超のレポートを移行する）」の
-「書き方」に対応する。
+書き方は ``docs/SOQLレポート.md`` を参照。
 
 **このファイルの中身はサンプル固有の ``KEY`` と ``soql()`` だけ。** URL・保存先・
 0件可否は管理表の ``ReportEntry`` 側が決める。管理表の「SOQL」列を「○」にして

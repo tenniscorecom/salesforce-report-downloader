@@ -2,8 +2,7 @@
 
 サマリーレポートを Python で組み立てる例（サマリーレポートでやることを
 ``SoqlReport.transform()`` で Python 加工して代わりにする）。
-``docs/salesforce-downloader.md``「SOQLレポート（2000件超のレポートを移行する）」の
-「書き方」に対応する。
+書き方は ``docs/SOQLレポート.md`` を参照。
 
 **このファイルの中身はサンプル固有の ``KEY`` と ``soql()`` / ``transform()`` だけ。**
 URL・保存先・0件可否は管理表の ``ReportEntry`` 側が決める。管理表の「SOQL」列を
