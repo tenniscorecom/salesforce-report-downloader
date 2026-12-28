@@ -30,9 +30,9 @@ from src.reports.base import SoqlReport
 
 
 class NewReport(SoqlReport):
-    """TODO: レポートの説明に書き換える（登録前にファイル名・クラス名もリネーム）。"""
+    """仮の値: レポートの説明に書き換える（登録前にファイル名・クラス名もリネーム）。"""
 
-    KEY = ""  # TODO: 社内で決める管理番号（例: "9001"）
+    KEY = ""  # 仮の値: 社内で決める管理番号（例: "9001"）
     # 任意: {"Amount": "金額", "Account.Name": "取引先名"}
     # （無くても ``列名の対応.csv`` から自動置換）
     COLUMN_NAMES: ClassVar[dict[str, str]] = {}
@@ -43,7 +43,7 @@ class NewReport(SoqlReport):
     USE_BULK: ClassVar[bool] = True
 
     def soql(self) -> str:
-        '''TODO: 実行する SOQL クエリ文字列を返す。
+        '''仮の値: 実行する SOQL クエリ文字列を返す。
 
         既定（``USE_BULK=True``）の Bulk API 2.0（``bulk_query()``）での取得では、
         集計関数（``COUNT`` / ``SUM`` など）、``GROUP BY``、``OFFSET``、

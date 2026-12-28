@@ -127,7 +127,7 @@ class ReportEntry(MasterRow):
         "分からないときは「不明」と書いてください（「×」と同じに動きます）",
     )
     # 既定値 `×`: 書き忘れても通常の Report API 経由のまま動く。「○」にすると
-    # ブラウザ経由の行になる（取得は別リポジトリ salesforce-report-browser が
+    # ブラウザ経由の行になる（取得は別プロジェクト salesforce-report-browser が
     # 行う）。SOQL 列が「○」の行では SOQL 経由が優先される
     # 「不明」は **空欄と同じ扱い**（False）。上限超えかどうかが分からないレポートにも
     # 書き残せるようにするため。False なので Report API 経由のままになる
@@ -136,7 +136,7 @@ class ReportEntry(MasterRow):
         choices=("○", "×", UNKNOWN_MARK),
         default=False,
         help="Report API の2000行上限を超えることが分かっているレポートなら「○」。"
-        "この行はブラウザ経由での取得になり、取得は別リポジトリ"
+        "この行はブラウザ経由での取得になり、取得は別プロジェクト"
         "salesforce-report-browser が行います。"
         "「SOQL」列が「○」のときはこの列より優先されます。"
         "分からないときは「不明」と書いてください（「×」と同じに動きます）",

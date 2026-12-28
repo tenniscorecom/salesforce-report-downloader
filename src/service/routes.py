@@ -120,9 +120,9 @@ def fetch_report(
     3. どちらも偽 → 通常の Report API（``fetch_via_api()``）
 
     **ブラウザは本体が操作しない。** ブラウザ経路の実際の取得は、外から
-    渡された ``fetch_browser``（=別リポジトリ ``salesforce-report-browser`` が
+    渡された ``fetch_browser``（=別プロジェクト ``salesforce-report-browser`` が
     渡すもの）が 1 件分だけ行う。ブラウザの起動・ログイン・使い回しは
-    そのリポジトリの責任で、本体には残さない。
+    そのプロジェクトの責任で、本体には残さない。
 
     SOQL 経由・ブラウザ経由のどちらも ``filters`` は使えない（実行時フィルタの
     仕組みが無い）。

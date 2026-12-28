@@ -1,7 +1,7 @@
 r"""src/service/ — 取得の本体（パッケージ）。
 
 管理表・スケジュール・SOQL・取得の実行と「管理表の行から履歴に書く値を組み立てる
-部分（``record()``）」を 1 つのリポジトリ（`src/`）に置いた形の本体。
+部分（``record()``）」を 1 つのプロジェクト（`src/`）に置いた形の本体。
 
     from src.service import download_scheduled
 
@@ -13,7 +13,7 @@ r"""src/service/ — 取得の本体（パッケージ）。
 のが目的なので、`Table` を返さない（役割の違いが戻り値の型に出ている）。
 
 **ブラウザ経由の行は本体では取らない。** 管理表の「2000件超」が `○` の行は
-別リポジトリ `salesforce-report-browser` の担当で、そのリポジトリが
+別プロジェクト `salesforce-report-browser` の担当で、そのプロジェクトが
 `download_scheduled(fetch_browser=...)` の引数で「1 件取りに行く関数」を
 渡すと、**対象選定で選ばれた、当日まだ取れていない行を全部** ブラウザで取る
 （経路は問わない。**本体の後に実行する前提** ── ブラウザ側は本体の取り残しを
@@ -39,7 +39,7 @@ r"""src/service/ — 取得の本体（パッケージ）。
 - スケジュールによる対象選定（``scheduler.py`` の ``select_targets`` / ``_matched_schedule_key``）
 
 ここに書かないもの:
-- ブラウザの起動・ログイン・エクスポート → 別リポジトリ ``salesforce-report-browser``
+- ブラウザの起動・ログイン・エクスポート → 別プロジェクト ``salesforce-report-browser``
   （本体は ``fetch_browser`` という引数で「1 件取りに行く関数」を外から受け取るだけ）
 - 「このプロジェクトのときは」という分岐 → main.py / src/run.py
 - 管理表にどんな列があるか → src.sheets.master

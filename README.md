@@ -44,5 +44,5 @@ Salesforce からレポートを取り、CSV に保存する。何を取って�
    ファイルも履歴も書かずに試すときは、`main.py` の `dry_run(False)` を `dry_run()` にする
 7. **定期実行に組み込む。** WinActor（社内 RPA 基盤）から `実行.bat` を 1 時間おきなどで呼ぶ
 
-「2000件超」が `○` のレポートは、別リポジトリ `salesforce-report-browser` がブラウザで取る。
+「2000件超」が `○` のレポートは、別プロジェクト `salesforce-report-browser` がブラウザで取る。
 使うときは、そちらの README に従って準備する。
