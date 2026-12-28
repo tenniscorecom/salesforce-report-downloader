@@ -16,8 +16,7 @@ ignore = [
 [tool.ruff.lint.flake8-bugbear]
 # column() は dataclasses.field() を返すので、dataclass のデフォルトに置いてよい
 # （呼び出しの結果を共有してしまう「可変デフォルト」には当たらない）。
-# 移設済みの `comken.toolbox.master_table.column()` は既に存在しないため
-# Ruff B008 が誤検知する。`src.report_master.column` を許可リストに明示する。
+# Ruff B008 が誤検知するので、`src.report_master.column` を許可リストに明示する。
 extend-immutable-calls = ["src.report_master.column"]
 
 [tool.ruff.lint.flake8-tidy-imports]
@@ -39,8 +38,7 @@ max-complexity = 10
 "tests/**" = ["B017", "SIM105", "C901"]
 
 [tool.pyright]
-# 開発時は隣接する comken リポジトリを直接参照する。実行環境では
-# PC に配られている ``PYTHONPATH`` から読む。
+# 開発時は隣接する comken リポジトリを直接参照する。
 # src/ はプロジェクトルートからの絶対 import（`src.service` 等）で参照するため、
 # ルート自身もパスに含める。
 extraPaths = [".", "../comken"]

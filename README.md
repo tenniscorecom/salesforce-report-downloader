@@ -126,7 +126,7 @@ python -m src.cli check
 | 列 | 何を書くか |
 |---|---|
 | ID | 社内で決める管理番号（1001, 1002…）。Salesforce のレポート ID ではない |
-| 概要 | 人が読んで分かる説明。**記録用**。出力ファイル名・フォルダ階層には使わない |
+| 概要 | 人が読んで分かる説明。**保存先のフォルダ名にも使う**（変えると次の取得から別のフォルダに保存される）。ファイル名には使わない |
 | Salesforce URL | レポートを開いたときのアドレスをそのまま貼る |
 | グループ | 出力先の起点となるグループ名。同じブック内の「設定」シートに登録したグループ名と一致させる |
 | 担当者 | 担当者名。**記録用**。出力パス（フォルダ階層）には使わない |
@@ -252,7 +252,7 @@ WinActor からの呼び出しが前回実行と重なった場合（前回の�
 このリポジトリの通常の実行（引数無し）では、
 「2000件超」が `○` の行は **取らない**（1 実行につき 1 行の INFO ログを出して外す。履歴にも
 書かない）。ブラウザの起動・ログイン・MFA 承認・使い回しは
-`salesforce-report-browser` 側の責任で、ここには残っていない。
+`salesforce-report-browser` 側の責任で、ここには置かない。
 保存先・履歴・ロック・スケジュール判定は **1 つ**（このリポジトリの
 `save_report()` / `history` / `HistoryFileLock` / `select_targets()` をそのまま使う）。
 
@@ -276,9 +276,10 @@ comken から import する。
 
 ### 業務での配置
 
-comken と同じ「共有サーバー直接参照（PYTHONPATH）」方式を使います。
+comken と同じく、共有サーバーに置いたものを直接動かします。
 
-- comken は PC に配られている `PYTHONPATH` から読む（`実行.bat` には場所を書かない）。
+- 試すときは `main.py` の `dry_run(False)` を `dry_run()` にする（Salesforce からは取るが、
+  ファイルも履歴も書かない）。調べるときは `debug(False)` を `debug()` にする。
 - 配置時に書き換えるファイル:
   - **`comken/services/salesforce_downloader/paths.py`** の
     `SALESFORCE_DOWNLOADER_FOLDER`（共有フォルダ。履歴 `HISTORY_PATH` も管理表

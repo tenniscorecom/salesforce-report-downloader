@@ -1,6 +1,6 @@
 """examples/soql_report_migration/opportunity_stage_summary.py — transform() を使った実装例。
 
-サマリーレポートを Python で組み立てる例（今までサマリーレポートでやっていたものを
+サマリーレポートを Python で組み立てる例（サマリーレポートでやることを
 ``SoqlReport.transform()`` で Python 加工して代わりにする）。
 ``docs/salesforce-downloader.md``「SOQLレポート（2000件超のレポートを移行する）」の
 「書き方」に対応する。

@@ -73,15 +73,17 @@ def save_report(
     **保存の流れ**（本番の名前の空ファイルを**一瞬も作らない**ため）:
 
     1. 同じフォルダに**一時ファイル**（``~`` プレフィックス + UUID）へ CSV を全部書く
-    2. 通常モード（``entry.overwrite`` が ``False``）は ``os.rename`` で最終パス
+    2. **移す前に** 一時ファイルが 0 バイトでないか検査する（移してから検査すると、
+       上書きモードで前回の正常なファイルを失う）
+    3. 通常モード（``entry.overwrite`` が ``False``）は ``os.rename`` で最終パス
        （または連番 ``_1`` / ``_2`` …）へ移す。``os.rename`` は Windows で移し先が
        存在すると ``FileExistsError`` になるので、それを「次の連番候補へ」の判定に
        使い、**上書きしない**
-    3. 上書きモード（``entry.overwrite`` が ``True``）は ``os.replace`` で最終パスへ
+    4. 上書きモード（``entry.overwrite`` が ``True``）は ``os.replace`` で最終パスへ
        **毎回上書き**する（Windows でも移し先が存在してよい）。連番は付けない
        （``{管理番号}_{HHMM}.csv``。同じ ``HHMM`` なら同じ名前になり、翌日の同時刻に
        上書きされる）
-    4. 失敗時は一時ファイルと（移せていれば）最終ファイルを ``unlink`` で片付ける
+    5. 失敗時は一時ファイルを ``unlink`` で片付ける（保存済みのファイルには触らない）
 
     連番上限 ``RESERVE_PATH_LIMIT`` まで ``FileExistsError`` が続いたら
     ``DownloaderError``。詳細は ``paths.move_into_place()`` の docstring 参照。
@@ -116,7 +118,6 @@ def save_report(
 
     # 一時ファイル（~プレフィックス）へ全部書いてから移す
     tmp_path = paths.make_temp_csv_path(base)
-    final_path: Path | None = None
     try:
         # 問い合わせは成功したが明細が無い。**0件あり × なら失敗扱い、○ なら正常終了**
         if not table and not entry.allow_empty:
@@ -128,14 +129,14 @@ def save_report(
             return base
         _warn_columns_are_empty(entry, table)
         _write_csv(tmp_path, table)
+        # 移す前に検査する。上書きモードで前回の正常なファイルを失わないため
+        size = _verify_written_file_not_empty(tmp_path, base, table, entry)
         final_path = _finalize_save(tmp_path, base, entry)
-        _verify_saved_file_not_empty(final_path, table, entry)
     except Exception:
-        # **失敗時の後始末。** ``final_path`` が決まっていれば削除する。
-        # ``tmp_path`` は move_into_place に成功していれば既に存在しない
-        # （rename で消えた）ので ``missing_ok=True`` で安全
-        _cleanup_failed_save(tmp_path, final_path)
+        # 一時ファイルを作る前に失敗したときは無いので ``missing_ok=True``
+        tmp_path.unlink(missing_ok=True)
         raise
+    logger.info("保存しました: %s（%d バイト）", final_path, size)
     return final_path
 
 
@@ -190,32 +191,23 @@ def _finalize_save(tmp_path: Path, base: Path, entry: ReportEntry) -> Path:
     return paths.move_into_place(tmp_path, base, entry.key)
 
 
-def _verify_saved_file_not_empty(final_path: Path, table: Table, entry: ReportEntry) -> None:
-    """保存先が 0 バイトなら ``SavedFileEmptyError`` で落とす。
+def _verify_written_file_not_empty(
+    tmp_path: Path, base: Path, table: Table, entry: ReportEntry
+) -> int:
+    """書いた一時ファイルが 0 バイトなら ``SavedFileEmptyError``。バイト数を返す。
 
     保存先（ファイルサーバー）のクォータが足りないと、書き込みはエラーにならずに
     中身だけが捨てられ、 0 バイトのファイルが残る。 空のファイルを
     成功扱いにしないための検査。 ``table.columns`` が空のときは見出しも無いので
     検査しない（書きようが無い）。 dry-run はこの手前で ``return`` 済み。
+
+    一時ファイルは最終の置き場所と同じフォルダにあるので、容量不足はここで分かる。
+    メッセージには、人が探すフォルダが分かるよう保存先のパス（``base``）を出す。
     """
-    if not table.columns:
-        return
-    size = final_path.stat().st_size
-    if size == 0:
-        raise SavedFileEmptyError(entry.key, entry.summary, final_path, len(table))
-    logger.info("保存しました: %s（%d バイト）", final_path, size)
-
-
-def _cleanup_failed_save(tmp_path: Path, final_path: Path | None) -> None:
-    """失敗時に一時ファイルと（移せていれば）最終ファイルを ``unlink`` で片付ける。
-
-    ``final_path`` が決まっていれば（``move_into_place`` が成功したあとに 0 バイト
-    検査で落とすケース）削除する。 ``tmp_path`` は ``move_into_place`` に成功して
-    いれば既に存在しない（rename で消えた）ので ``missing_ok=True`` で安全。
-    """
-    if final_path is not None:
-        final_path.unlink(missing_ok=True)
-    tmp_path.unlink(missing_ok=True)
+    size = tmp_path.stat().st_size
+    if size == 0 and table.columns:
+        raise SavedFileEmptyError(entry.key, entry.summary, base, len(table))
+    return size
 
 
 def _write_csv(path: Path, table: Table) -> None:

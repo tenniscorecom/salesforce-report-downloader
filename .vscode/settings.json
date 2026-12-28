@@ -1,8 +1,5 @@
 {
   // comken の場所を VS Code に教える。ここを書かないと補完も「定義へ移動」も効かない。
-  // （実行時は PC に配られている PYTHONPATH から読む。ここは編集中の VS Code のための指定）
-  //
-  // PC の PYTHONPATH と同じ場所を指すこと。
   // JSON では \ が特殊文字なので、区切りは / で書く（\\server\share → //server/share）。
   "python.analysis.extraPaths": ["F:/dev/comken"],
 

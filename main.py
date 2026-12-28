@@ -9,7 +9,7 @@ main.py — エントリポイント
 
 import logging
 
-from comken import comken_logger
+from comken import comken_logger, debug, dry_run
 from comken.exceptions import ComkenError
 
 from src.run import run
@@ -23,32 +23,28 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    # 単体で動かすので、ログの出力先をここで用意する（コンソールと logs/local-YYYY-MM-DD.log）。
-    # 動作確認だけしたいときは保存・送信をスキップできる:
-    #   from comken import dry_run
-    #   with dry_run():
-    #       main()
+    # ━━ 動かし方はここで決める（起動の引数では選ばない。コードを見れば分かるように）━━
+    # debug(False)   … debug() にすると、対象から外した理由や SOQL の本文も
+    #                  画面とログファイルに出す（調べるとき）
+    # dry_run(False) … dry_run() にすると、Salesforce からは取るが、
+    #                  ファイルも履歴も書かない（試すとき）
     #
-    # 画面・ファイルとも DEBUG まで出したいとき（@measure 付き関数の開始・完了・
-    # 所要時間ログも含む）は、setup_local_logging() を with debug(): の中で呼ぶ
-    # （console_level / file_level を明示しなければ自動で DEBUG になる）:
-    #   from comken import debug
-    #   with debug():
-    #       comken_logger.setup_local_logging()
-    #       main()
-    comken_logger.setup_local_logging()
-    try:
-        main()
-    except ComkenError as e:
-        # comken のエラーはメッセージに対処法が入っている
-        logger.error("処理を中断しました: %s", e)
-        raise
-    except Exception:
-        logger.exception("予期しないエラーが発生しました")
-        raise
+    # ログの準備はこの中でする（debug は準備のときに、出す細かさが決まるため）
+    with debug(False), dry_run(False):
+        # 単体で動かすので、ログの出力先をここで用意する（コンソールと logs/local-YYYY-MM-DD.log）。
+        comken_logger.setup_local_logging()
+        try:
+            main()
+        except ComkenError as e:
+            # comken のエラーはメッセージに対処法が入っている
+            logger.error("処理を中断しました: %s", e)
+            raise
+        except Exception:
+            logger.exception("予期しないエラーが発生しました")
+            raise
 
 # ── 社内 RPA 基盤から実行する場合 ─────────────────────────────────────────────
-# 上の `comken_logger.setup_local_logging()` と `main()` の2行を、次の形に差し替える。
+# 上の `if __name__ == "__main__":` の中を、次の形に差し替える。
 # 基盤が設定の初期化・時間計測・ログ設定をしてから main を呼ぶので、
 # comken_logger.setup_local_logging() は呼ばない（呼んでも二重設定にはならないが、
 # 基盤の設定が正になる）。
@@ -59,7 +55,8 @@ if __name__ == "__main__":
 #
 #     if __name__ == "__main__":
 #         try:
-#             backoffice(main, PROJECT_NAME)
+#             with debug(False), dry_run(False):   # 試すときは dry_run()
+#                 backoffice(main, PROJECT_NAME)
 #         except ComkenError as e:
 #             logger.error("処理を中断しました: %s", e)
 #             raise

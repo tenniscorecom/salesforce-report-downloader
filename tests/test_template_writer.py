@@ -107,7 +107,7 @@ class TestCreateTemplateReportEntry:
         sheet = load_workbook(path)["PY_管理表"]
         headers = [cell.value for cell in sheet[1]]
         # ReportEntry の宣言順。「グループ」「担当者」は ID の直後に置く
-        # （参照時にすぐ辿れるよう）。「担当者」「概要」は記録用で出力パスに
+        # （参照時にすぐ辿れるよう）。「担当者」は記録用で出力パスに
         # 使わないので宣言順はこのまま。「個人情報」は「概要」の直後に置く
         # （=人が見て分かりやすい位置）。「上書き」は「0件あり」「2000件超」
         # 「SOQL」と同じ書き方で最後尾に追加（既定 `×`、見出しごと無い既存管理表も

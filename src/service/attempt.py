@@ -209,8 +209,7 @@ def _download_scheduled_locked(
 
     run_started = time.perf_counter()
     targets, skipped = _select_and_log_targets(entries, rules_by_report, current)
-    # 1 件ごとの理由は DEBUG（障害調査時は main.py のコメントにある ``with debug():``
-    # を使って見る）
+    # 1 件ごとの理由は DEBUG（障害調査時は main.py の ``debug(False)`` を ``debug()`` にして見る）
     _log_skipped_details(skipped)
     # ブラウザ経由の行と、それ以外の行を分ける。どちらを取るかは
     # ``fetch_browser`` の有無だけで決まる
@@ -238,6 +237,8 @@ def _prepare_run_inputs() -> tuple[
 
     スケジュールは **有効行だけ** を索引化する。シートが無い場合は空リストを返す。
     """
+    # 読む前に出す。共有サーバーの応答待ちで固まったとき、止まった場所が分かるように
+    logger.info("管理表を読みます: %s", paths.MASTER_PATH)
     entries = load_master(paths.MASTER_PATH)
     schedule_rules = load_schedule(paths.MASTER_PATH)
     rules_by_report: dict[str, list[ScheduleRule]] = {}
@@ -277,8 +278,8 @@ def _select_and_log_targets(
 def _log_skipped_details(skipped: dict[str, list[str]]) -> None:
     """対象外になった理由を DEBUG で 1 件ずつ出す。
 
-    既定では INFO だけ。障害調査時は ``main.py`` のコメントにある ``with debug():``
-    を使って「なぜ対象外か」を追える。
+    障害調査時は ``main.py`` の ``debug(False)`` を ``debug()`` にすると
+    「なぜ対象外か」を追える。
     """
     for key in skipped["有効×"]:
         logger.debug("対象外: 管理番号=%s, 理由=有効×", key)

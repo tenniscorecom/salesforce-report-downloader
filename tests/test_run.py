@@ -24,6 +24,7 @@ from unittest.mock import MagicMock
 import comken.core.logger
 from _pytest.logging import LogCaptureFixture
 from _pytest.monkeypatch import MonkeyPatch
+from comken.runtime import is_debug, is_dry_run
 
 import src.service as _service
 
@@ -74,7 +75,15 @@ def test_main_block_calls_setup_local_logging_and_download_scheduled(
     _reload("main", "src", "src.run")
 
     fake_setup = MagicMock()
-    fake_download = MagicMock(return_value=["a.xlsx", "b.xlsx"])
+    # 公開している main.py が、dry-run・debug のまま残っていないことも見る
+    # （dry-run だと、毎回正常終了するのに何も保存されない）
+    modes: list[tuple[bool, bool]] = []
+
+    def download(_project: str) -> list[str]:
+        modes.append((is_dry_run(), is_debug()))
+        return ["a.xlsx", "b.xlsx"]
+
+    fake_download = MagicMock(side_effect=download)
 
     # main.py は ``comken_logger.setup_local_logging()`` を呼ぶ。
     # ``comken_logger`` は ``comken.core.logger`` のエイリアスなので、
@@ -100,6 +109,7 @@ def test_main_block_calls_setup_local_logging_and_download_scheduled(
 
     fake_setup.assert_called_once()
     fake_download.assert_called_once()
+    assert modes == [(False, False)]
 
 
 def test_run_calls_download_scheduled_with_project_name(

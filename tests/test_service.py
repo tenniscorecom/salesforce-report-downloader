@@ -8,6 +8,7 @@ MASTER_PATH / HISTORY_PATH は `monkeypatch.setattr` で一時ディレクトリ
 """
 
 import csv
+import dataclasses
 import datetime as dt
 import logging
 from pathlib import Path
@@ -3526,9 +3527,8 @@ class TestSavedFileEmpty:
 
     def test_save_raises_when_written_file_is_empty(self, paths, monkeypatch):
         """``_write_csv`` を「空ファイルだけ作る」関数に差し替えて ``save_report`` を呼ぶと
-        ``SavedFileEmptyError`` が送出される。最終パスへ ``os.rename`` された
-        空ファイルは ``save_report()`` の ``except Exception`` 経路で ``unlink`` されて残らない
-        （一時ファイルも ``rename`` で消えているので ``missing_ok=True`` で安全）。
+        ``SavedFileEmptyError`` が送出される。最終パスへ移す前に止まり、
+        一時ファイルは ``except Exception`` 経路で ``unlink`` されて残らない。
         """
         entry = load_master(paths["master_path"])["1001"]
         table = Table(["名前", "金額"], ROWS)
@@ -3547,10 +3547,29 @@ class TestSavedFileEmpty:
         message = str(caught.value)
         assert "1001" in message
         assert "0 バイト" in message
-        # 最終パスも一時ファイルも残らない（``save_report()`` の ``except`` 経路の ``unlink``）
+        # 最終パスは作られず、一時ファイルも残らない
         summary_dir = paths["base_path"] / paths["summary_folder_1001"]
         assert list(summary_dir.glob("1001_*.csv")) == []
         assert list(summary_dir.glob("~*")) == []
+
+    def test_overwrite_keeps_previous_file_when_written_file_is_empty(self, paths):
+        """上書き ○ で 0 バイトになったとき、前回の正常なファイルが中身ごと残る。"""
+        entry = dataclasses.replace(load_master(paths["master_path"])["1001"], overwrite=True)
+        table = Table(["名前", "金額"], ROWS)
+        run_time = dt.time(9, 30)
+        previous = save_module.save_report(entry, table, schedule_run_time=run_time)
+        content = previous.read_bytes()
+
+        with (
+            patch.object(
+                save_module, "_write_csv", side_effect=lambda path, table: path.write_bytes(b"")
+            ),
+            pytest.raises(SavedFileEmptyError),
+        ):
+            save_module.save_report(entry, table, schedule_run_time=run_time)
+
+        assert previous.read_bytes() == content
+        assert list(previous.parent.glob("~*")) == []
 
     def test_save_logs_byte_count_on_success(self, paths, caplog):
         """正常に ``_write_csv`` が走ったときは例外にならず、保存バイト数のログが出る。"""
